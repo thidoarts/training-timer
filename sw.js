@@ -1,4 +1,4 @@
-const CACHE_NAME = 'training-timer-v1';
+const CACHE_NAME = 'training-timer-v2';
 const ASSETS = [
   './',
   './index.html',
