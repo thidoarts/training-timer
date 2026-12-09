@@ -12,9 +12,9 @@
   <!-- Manifest voor PWA-installatie -->
   <link rel="manifest" href="manifest.json" />
 
-  <!-- Ingebouwd SVG-icoon (geen losse PNG-bestanden nodig) -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Ccircle cx='256' cy='272' r='152' fill='none' stroke='%2322c55e' stroke-width='28'/%3E%3Cpath d='M216 92h80M256 92v32M256 272V176M256 272l68 44' stroke='%23f8fafc' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Ccircle cx='256' cy='272' r='152' fill='none' stroke='%2322c55e' stroke-width='28'/%3E%3Cpath d='M216 92h80M256 92v32M256 272V176M256 272l68 44' stroke='%23f8fafc' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <!-- Iconen -->
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
 
   <style>
     :root {
@@ -277,7 +277,7 @@
     <div class="card">
       <h2>Onderdeel toevoegen</h2>
       <label>Oefening naam</label>
-      <input type="text" id="exName" placeholder="Bijv. Single-Arm Press of Goblet Squat" />
+      <input type="text" id="exName" placeholder="Bijv. Pull-overs of Goblet Squat" />
 
       <div class="grid-2">
         <div>
@@ -286,6 +286,7 @@
             <option value="kettlebell">Kettlebell / Swing</option>
             <option value="squat">Squat / Split Squat</option>
             <option value="press">Press / Bovenlichaam</option>
+            <option value="pullover">Pull-over / Strekking</option>
             <option value="core">Core / Plank / Dead Bug</option>
             <option value="bike">Fietsen / Cardio</option>
             <option value="stretch">Mobiliteit / Stretch</option>
@@ -343,7 +344,7 @@
   <section id="tab-import" class="tab-content">
     <div class="card">
       <h2>Importeer uit WhatsApp / Facebook</h2>
-      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post (bijv. <em>"4 rondes: 12 swings, 8 split squats per been, 30 sec side plank per zijde"</em>).</p>
+      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post (bijv. <em>"4 rondes: 12 swings, 8 split squats per been, 30s side plank per zijde"</em>).</p>
 
       <label>Naam voor deze training</label>
       <input type="text" id="importTitle" placeholder="Bijv. Facebook Kettlebell Flow" />
@@ -368,30 +369,32 @@
     kettlebell: `<svg viewBox="0 0 64 64"><path d="M24 22v-5a8 8 0 0 1 16 0v5"/><circle cx="32" cy="38" r="15"/><path d="M26 38h12"/></svg>`,
     squat: `<svg viewBox="0 0 64 64"><circle cx="32" cy="12" r="5"/><path d="M32 18v14l-10 10v12M32 32l10 10v12M20 24h24"/></svg>`,
     press: `<svg viewBox="0 0 64 64"><circle cx="32" cy="20" r="5"/><path d="M32 26v18M20 12v16h24V12M16 12h8M40 12h8M24 56l8-12 8 12"/></svg>`,
+    pullover: `<svg viewBox="0 0 64 64"><path d="M12 42h40"/><circle cx="24" cy="36" r="4"/><path d="M28 36h14l10-14"/><circle cx="54" cy="20" r="5"/></svg>`,
     core: `<svg viewBox="0 0 64 64"><circle cx="14" cy="34" r="4"/><path d="M18 36l16-4 18 6M22 36l-4 12M44 37l4 11M10 48h44"/></svg>`,
     bike: `<svg viewBox="0 0 64 64"><circle cx="16" cy="44" r="10"/><circle cx="48" cy="44" r="10"/><path d="M16 44l12-18h12l8 18M28 26l4 18h16M24 20h8"/></svg>`,
     stretch: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="5"/><path d="M14 26c8-6 28-6 36 0M32 20v20M22 54l10-14 10 14"/></svg>`
   };
 
-  // --- 2. STANDAARD TRAININGEN ---
+  // --- 2. STANDAARD TRAININGEN (INCL. NIEUWE PULL-OVERS & VASTE VOLGORDE) ---
   const DEFAULT_WORKOUTS = [
     {
-      id: 'w1',
-      name: 'Kracht & Core (Eenzijdig & Balans)',
-      desc: 'Focus op eenzijdige kracht (Links eerst), heupstabiliteit en romp.',
+      id: 'w_std_kb',
+      name: 'Standaard Kettlebell & Pull-over',
+      desc: '10 swings (16 kg), 5 presses (10 kg), halo\'s, single-arm squats, 10 pull-overs en 5 goblet squats (24 kg).',
       spotify: '',
       blocks: [
-        { name: 'Kettlebell Swing', icon: 'kettlebell', sideMode: 'bilateral', sets: 4, mode: 'reps', value: 15, rest: 45, switchSec: 0 },
-        { name: 'Single-Arm Overhead Press', icon: 'press', sideMode: 'unilateral', sets: 3, mode: 'reps', value: 8, rest: 45, switchSec: 5 },
-        { name: 'Bulgarian Split Squat', icon: 'squat', sideMode: 'unilateral', sets: 3, mode: 'reps', value: 8, rest: 60, switchSec: 8 },
-        { name: 'Side Plank', icon: 'core', sideMode: 'unilateral', sets: 3, mode: 'time', value: 30, rest: 30, switchSec: 5 },
-        { name: 'Dead Bug', icon: 'core', sideMode: 'bilateral', sets: 3, mode: 'time', value: 40, rest: 30, switchSec: 0 }
+        { name: 'Kettlebell Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 60, switchSec: 0 },
+        { name: 'Overhead Press (10 kg)', icon: 'press', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
+        { name: 'Halo\'s (10 kg)', icon: 'stretch', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
+        { name: 'Single-Arm Squats (10 kg)', icon: 'squat', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
+        { name: 'Pull-overs', icon: 'pullover', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 0, switchSec: 0 },
+        { name: 'Goblet Squats (24 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 60, switchSec: 0 }
       ]
     },
     {
-      id: 'w2',
+      id: 'w_interval_3m',
       name: 'Interval & Conditie (10x 3 min)',
-      desc: 'Klassieke bloktraining: 10 herhalingen van 3 minuten werk en 1 minuut rust.',
+      desc: 'Bloktraining met 10 herhalingen van 3 minuten werk en rust.',
       spotify: '',
       blocks: [
         { name: 'Warming-up', icon: 'bike', sideMode: 'bilateral', sets: 1, mode: 'time', value: 300, rest: 30, switchSec: 0 },
@@ -400,13 +403,12 @@
       ]
     },
     {
-      id: 'w3',
+      id: 'w_mobility_15',
       name: 'Mobiliteit & Herstel (15 min)',
-      desc: 'Rustige flow voor rug, heupen en schouders na een fietsdag.',
+      desc: 'Rustige mobiliteit voor heupen, borstkas en wervelkolom.',
       spotify: '',
       blocks: [
         { name: 'Cat-Cow', icon: 'stretch', sideMode: 'bilateral', sets: 2, mode: 'time', value: 45, rest: 15, switchSec: 0 },
-        { name: 'World’s Greatest Stretch', icon: 'stretch', sideMode: 'unilateral', sets: 2, mode: 'time', value: 40, rest: 15, switchSec: 5 },
         { name: 'T-Spine Rotations', icon: 'stretch', sideMode: 'unilateral', sets: 2, mode: 'time', value: 40, rest: 15, switchSec: 5 },
         { name: 'Glute Bridge Hold', icon: 'core', sideMode: 'bilateral', sets: 3, mode: 'time', value: 30, rest: 20, switchSec: 0 }
       ]
@@ -603,11 +605,12 @@
       cleanName = cleanName.replace(/\(.*?\)/g, '').replace(/per\s*(?:been|zijde|arm|kant)/gi, '').trim() || 'Oefening';
 
       let icon = 'kettlebell';
-      if (/squat|lunge|step/i.test(cleanName)) icon = 'squat';
+      if (/pull[\s-]?over/i.test(cleanName)) icon = 'pullover';
+      else if (/squat|lunge|step/i.test(cleanName)) icon = 'squat';
       else if (/press|row|push|pull/i.test(cleanName)) icon = 'press';
       else if (/plank|bug|core|bridge|bird/i.test(cleanName)) icon = 'core';
       else if (/bike|fiets|roei|run/i.test(cleanName)) icon = 'bike';
-      else if (/stretch|pose|book|cat/i.test(cleanName)) icon = 'stretch';
+      else if (/stretch|pose|book|cat|halo/i.test(cleanName)) icon = 'stretch';
 
       parsedBlocks.push({
         name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
@@ -697,7 +700,7 @@
     workout.blocks.forEach((b, bIdx) => {
       for (let s = 1; s <= b.sets; s++) {
         if (b.sideMode === 'unilateral') {
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS (zwakke kant eerst)', mode: b.mode, value: b.value, progress: `${b.name} • Set ${s}/${b.sets}` });
+          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', mode: b.mode, value: b.value, progress: `${b.name} • Set ${s}/${b.sets}` });
           if (b.switchSec > 0) {
             steps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Maak klaar voor RECHTS', mode: 'time', value: b.switchSec, progress: `${b.name} • Set ${s}/${b.sets}` });
           }
