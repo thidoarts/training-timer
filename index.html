@@ -523,12 +523,20 @@
     document.getElementById('detailDesc').textContent = w.desc || 'Aangepaste training';
     document.getElementById('spotifyInput').value = w.spotify || DEFAULT_SPOTIFY_URL;
 
+    const maxSets = Math.max(1, ...w.blocks.map(b => b.sets || 1));
+    const totalRest = w.blocks.reduce((sum, b) => sum + (b.rest || 0), 0);
+    const headerSummary = `
+      <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:0.85rem;">
+        <strong>${maxSets} sets</strong>${totalRest > 0 ? ` • ${totalRest}s rust na set` : ''}
+      </div>
+    `;
+
     const preview = document.getElementById('exercisePreviewList');
-    preview.innerHTML = w.blocks.map((b, idx) => {
+    preview.innerHTML = headerSummary + w.blocks.map((b, idx) => {
       const repPart = b.reps > 0 ? `${b.reps} reps` : '';
       const timePart = `${b.duration}s`;
       const label = repPart ? `${repPart} (${timePart})` : formatTime(b.duration);
-      const side = b.sideMode === 'unilateral' ? ' • 2x eenzijdig (L+R)' : '';
+      const side = b.sideMode === 'unilateral' ? ' • L+R' : '';
       const restInfo = b.rest > 0 ? ` • ${b.rest}s rust` : '';
 
       const nextBlock = w.blocks[idx + 1];
@@ -548,7 +556,7 @@
           ${ICONS[b.icon] || ICONS.kettlebell}
           <div>
             <strong>${b.name}</strong>
-            <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${label}${side}${transInfo}${restInfo}</div>
+            <div style="color:var(--muted); font-size:0.8rem;">${label}${side}${transInfo}${restInfo}</div>
           </div>
         </div>
       `;
