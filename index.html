@@ -9,10 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Training Timer" />
   <title>Training Timer</title>
 
-  <!-- Manifest voor PWA-installatie -->
   <link rel="manifest" href="manifest.json" />
-
-  <!-- Iconen -->
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
 
@@ -62,6 +59,15 @@
       border: 1px solid rgba(255,255,255,0.06);
     }
 
+    .card-header-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-header-flex h2 { margin-bottom: 0; }
+
     h2 { font-size: 1.05rem; margin-bottom: 10px; }
     p.sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.4; }
 
@@ -83,7 +89,7 @@
     .btn-spotify { background: var(--spotify); color: #052e16; width: 100%; margin-top: 8px; }
     .btn-secondary { background: var(--card-light); color: var(--text); }
     .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; padding: 8px 12px; font-size: 0.85rem; }
-    .btn-sm { padding: 8px 12px; font-size: 0.85rem; }
+    .btn-sm { padding: 7px 11px; font-size: 0.8rem; border-radius: 9px; }
 
     input, select, textarea {
       width: 100%;
@@ -113,7 +119,6 @@
     }
     .toggle-row input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
-    /* Workout lijst */
     .workout-item {
       display: flex;
       justify-content: space-between;
@@ -128,7 +133,6 @@
     .workout-item.selected { border-color: var(--accent); background: rgba(34, 197, 94, 0.08); }
     .workout-meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
 
-    /* Actieve Timer Weergave */
     .timer-box {
       text-align: center;
       padding: 20px 14px;
@@ -180,7 +184,6 @@
     }
     .up-next span { color: var(--muted); display: block; font-size: 0.75rem; text-transform: uppercase; margin-bottom: 2px; }
 
-    /* Step lijst in overzicht */
     .step-row {
       display: flex;
       align-items: center;
@@ -193,7 +196,6 @@
     }
     .step-row svg { width: 32px; height: 32px; stroke: var(--accent); fill: none; stroke-width: 2; flex-shrink: 0; }
 
-    /* Onderste navigatie */
     nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
@@ -228,7 +230,10 @@
   <section id="tab-workout" class="tab-content active">
     <div id="setupView">
       <div class="card">
-        <h2>Kies je training</h2>
+        <div class="card-header-flex">
+          <h2>Kies je training</h2>
+          <button class="btn-secondary btn-sm" onclick="resetDefaultWorkouts()">↺ Herstel standaard</button>
+        </div>
         <div id="workoutList"></div>
       </div>
 
@@ -269,7 +274,7 @@
         <div class="side-indicator" id="activeSide"></div>
         <div class="big-clock" id="clockDisplay">00:00</div>
         <div class="set-progress" id="progressText">Set 1 van 10</div>
-        <div class="total-clock" id="totalRemainingText">Resterende trainingstijd: 30:00</div>
+        <div class="total-clock" id="totalRemainingText">Resterend totaal: 30:00</div>
 
         <div class="grid-2" style="margin-bottom: 12px;">
           <button class="btn-secondary" id="pauseBtn" onclick="togglePause()">⏸ Pauze</button>
@@ -322,7 +327,7 @@
         <div>
           <label>Zijdigheid</label>
           <select id="exSideMode">
-            <option value="bilateral">Enkelvoudige stap (zoals gezet)</option>
+            <option value="bilateral">Losse stap (zoals gezet)</option>
             <option value="unilateral">2x Eenzijdig (Links → Rechts)</option>
           </select>
         </div>
@@ -390,7 +395,6 @@
 <script>
   const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/0ObZTdaLgRYv8p8skd8VAN?si=f1a4dcf57bd54172';
 
-  // --- 1. SVG ILLUSTRATIES ---
   const ICONS = {
     kettlebell: `<svg viewBox="0 0 64 64"><path d="M24 22v-5a8 8 0 0 1 16 0v5"/><circle cx="32" cy="38" r="15"/><path d="M26 38h12"/></svg>`,
     squat: `<svg viewBox="0 0 64 64"><circle cx="32" cy="12" r="5"/><path d="M32 18v14l-10 10v12M32 32l10 10v12M20 24h24"/></svg>`,
@@ -401,12 +405,15 @@
     stretch: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="5"/><path d="M14 26c8-6 28-6 36 0M32 20v20M22 54l10-14 10 14"/></svg>`
   };
 
-  // --- 2. STANDAARD TRAININGEN (HANDSFREE: 2:00 ACTIEF + 1:00 RUST = 3:00 PER SET, 10x = 30 MIN) ---
+  // Exacte setopbouw:
+  // 10 swings 16 kg -> 5 clean + press rechts (10 kg) -> 5 clean + press links (10 kg)
+  // -> 10 halo's (10 kg) -> 5 squats rechts (10 kg) -> 5 squats links (10 kg)
+  // -> 10 pull overs (10 kg) -> 5 goblet squats 24 kg -> 60s rust (2:00 set + 1:00 rust = 3:00, 10x = 30 min)
   const DEFAULT_WORKOUTS = [
     {
-      id: 'w_10x3m_handsfree',
-      name: 'Kettlebell Complex (10x 2 min + 1 min rust)',
-      desc: 'Volledig handsfree: 2:00 min actieve set (120s) + 60s rust = 3:00 min per set (10x in 30 min).',
+      id: 'w_10x3m_exact',
+      name: 'Kettlebell Set (10x in 30 min)',
+      desc: 'Per set (2:00 actief + 60s rust = 3 min): 10 swings 16 kg, 5 clean+press R/L 10 kg, 10 halo\'s 10 kg, 5 squats R/L 10 kg, 10 pull-overs 10 kg, 5 goblet squats 24 kg.',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
         { name: 'Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, reps: 10, duration: 20, rest: 0, switchSec: 0 },
@@ -443,7 +450,6 @@
     }
   ];
 
-  // Migreer eventuele oude opgeslagen blocks zodat 'duration' altijd gevuld is
   function normalizeWorkouts(list) {
     return list.map(w => ({
       ...w,
@@ -459,9 +465,16 @@
   let selectedWorkoutId = workouts[0]?.id || null;
   let builderBlocks = [];
 
-  // --- 3. NAVIGATIE & OPSLAG ---
   function saveWorkouts() {
     localStorage.setItem('tt_workouts', JSON.stringify(workouts));
+  }
+
+  function resetDefaultWorkouts() {
+    if (!confirm('Standaardtrainingen herstellen naar de actuele 10x 3 min setopbouw?')) return;
+    workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+    selectedWorkoutId = workouts[0].id;
+    saveWorkouts();
+    renderWorkoutList();
   }
 
   function switchTab(tab, btn) {
@@ -546,7 +559,6 @@
     renderWorkoutList();
   }
 
-  // --- 4. WORKOUT BUILDER ---
   function addBuilderBlock() {
     const name = document.getElementById('exName').value.trim();
     if (!name) return alert('Vul een naam in voor de oefening.');
@@ -571,7 +583,7 @@
       <div class="step-row" style="justify-content:space-between;">
         <div>
           <strong>${b.name}</strong>
-          <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${b.reps > 0 ? b.reps + ' reps • ' : ''}${b.duration}s (${b.sideMode === 'unilateral' ? 'L+R' : 'enkel'})</div>
+          <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${b.reps > 0 ? b.reps + ' reps • ' : ''}${b.duration}s (${b.sideMode === 'unilateral' ? 'L+R' : 'los'})</div>
         </div>
         <button class="btn-danger btn-sm" onclick="builderBlocks.splice(${idx},1); renderBuilderList();">✕</button>
       </div>
@@ -600,7 +612,6 @@
     switchTab('workout', document.querySelector('nav button'));
   }
 
-  // --- 5. SLIMME IMPORT (WHATSAPP / FACEBOOK TEKST) ---
   function parseImportedWorkout() {
     const raw = document.getElementById('importText').value.trim();
     if (!raw) return alert('Plak eerst de tekst van de training.');
@@ -676,7 +687,6 @@
     switchTab('workout', document.querySelector('nav button'));
   }
 
-  // --- 6. TIMER ENGINE, AUDIO & WAKE LOCK (HANDSFREE AUTO-ADVANCE) ---
   let wakeLock = null;
   let timeline = [];
   let stepIndex = 0;
@@ -853,14 +863,12 @@
     document.getElementById('setupView').style.display = 'block';
   }
 
-  // --- 7. SERVICE WORKER REGISTRATIE ---
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW fout:', err));
     });
   }
 
-  // Init
   renderWorkoutList();
 </script>
 </body>
