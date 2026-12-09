@@ -245,7 +245,7 @@
         <div class="exercise-title" id="activeName">Oefening</div>
         <div class="side-indicator" id="activeSide"></div>
         <div class="big-clock" id="clockDisplay">00:00</div>
-        <div class="set-progress" id="progressText">Set 1 van 3</div>
+        <div class="set-progress" id="progressText">Set 1 van 10</div>
 
         <div class="grid-2" style="margin-bottom: 12px;">
           <button class="btn-secondary" id="pauseBtn" onclick="togglePause()">⏸ Pauze</button>
@@ -280,7 +280,7 @@
     <div class="card">
       <h2>Onderdeel toevoegen</h2>
       <label>Oefening naam</label>
-      <input type="text" id="exName" placeholder="Bijv. Pull-overs of Goblet Squat" />
+      <input type="text" id="exName" placeholder="Bijv. Clean + Press of Pull-overs" />
 
       <div class="grid-2">
         <div>
@@ -288,17 +288,17 @@
           <select id="exIcon">
             <option value="kettlebell">Kettlebell / Swing</option>
             <option value="squat">Squat / Split Squat</option>
-            <option value="press">Press / Bovenlichaam</option>
+            <option value="press">Clean & Press / Bovenlichaam</option>
             <option value="pullover">Pull-over / Strekking</option>
             <option value="core">Core / Plank / Dead Bug</option>
             <option value="bike">Fietsen / Cardio</option>
-            <option value="stretch">Mobiliteit / Stretch</option>
+            <option value="stretch">Halo / Mobiliteit / Stretch</option>
           </select>
         </div>
         <div>
           <label>Zijdigheid</label>
           <select id="exSideMode">
-            <option value="bilateral">Tweezijdig (normaal)</option>
+            <option value="bilateral">Enkelvoudige stap (zoals gezet)</option>
             <option value="unilateral">2x Eenzijdig (Links → Rechts)</option>
           </select>
         </div>
@@ -307,29 +307,29 @@
       <div class="grid-3">
         <div>
           <label>Aantal sets</label>
-          <input type="number" id="exSets" value="3" min="1" max="50" />
+          <input type="number" id="exSets" value="10" min="1" max="50" />
         </div>
         <div>
           <label>Meting</label>
           <select id="exMode" onchange="toggleModeLabel()">
-            <option value="time">Tijd (sec)</option>
             <option value="reps">Herhalingen</option>
+            <option value="time">Tijd (sec)</option>
           </select>
         </div>
         <div>
-          <label id="valueLabel">Werk (sec)</label>
-          <input type="number" id="exValue" value="45" min="1" max="3600" />
+          <label id="valueLabel">Aantal reps</label>
+          <input type="number" id="exValue" value="10" min="1" max="3600" />
         </div>
       </div>
 
       <div class="grid-2">
         <div>
           <label>Rust na set (sec)</label>
-          <input type="number" id="exRest" value="30" min="0" max="600" />
+          <input type="number" id="exRest" value="0" min="0" max="600" />
         </div>
         <div>
           <label>Wisseltijd L/R (sec)</label>
-          <input type="number" id="exSwitch" value="5" min="0" max="60" />
+          <input type="number" id="exSwitch" value="0" min="0" max="60" />
         </div>
       </div>
 
@@ -347,13 +347,13 @@
   <section id="tab-import" class="tab-content">
     <div class="card">
       <h2>Importeer uit WhatsApp / Facebook</h2>
-      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post (bijv. <em>"4 rondes: 12 swings, 8 split squats per been, 30s side plank per zijde"</em>).</p>
+      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post (bijv. <em>"10x in 30 min: 10 swings 16 kg, 5 clean + press rechts (10 kg)..."</em>).</p>
 
       <label>Naam voor deze training</label>
-      <input type="text" id="importTitle" placeholder="Bijv. Facebook Kettlebell Flow" />
+      <input type="text" id="importTitle" placeholder="Bijv. Kettlebell 10x 3 min" />
 
       <label>Geplakte tekst / omschrijving</label>
-      <textarea id="importText" rows="6" placeholder="Plak hier je bericht..."></textarea>
+      <textarea id="importText" rows="7" placeholder="Plak hier je bericht..."></textarea>
 
       <button class="btn-primary" onclick="parseImportedWorkout()">✨ Zet om naar Training</button>
     </div>
@@ -380,26 +380,28 @@
     stretch: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="5"/><path d="M14 26c8-6 28-6 36 0M32 20v20M22 54l10-14 10 14"/></svg>`
   };
 
-  // --- 2. STANDAARD TRAININGEN (INCL. NIEUWE PULL-OVERS & VASTE VOLGORDE) ---
+  // --- 2. STANDAARD TRAININGEN (10x IN 30 MIN, TOT TOTAAL 3 MIN PER SET) ---
   const DEFAULT_WORKOUTS = [
     {
-      id: 'w_std_kb',
-      name: 'Standaard Kettlebell & Pull-over',
-      desc: '10 swings (16 kg), 5 presses (10 kg), halo\'s, single-arm squats, 10 pull-overs en 5 goblet squats (24 kg).',
+      id: 'w_10x3m_kb',
+      name: 'Kettlebell Complex (10x in 30 min)',
+      desc: '10 swings 16 kg, 5 clean+press R/L 10 kg, 10 halo\'s 10 kg, 5 squats R/L 10 kg, 10 pull-overs 10 kg, 5 goblet squats 24 kg — rust tot totaal 3 min per set.',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
-        { name: 'Kettlebell Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 60, switchSec: 0 },
-        { name: 'Overhead Press (10 kg)', icon: 'press', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
-        { name: 'Halo\'s (10 kg)', icon: 'stretch', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
-        { name: 'Single-Arm Squats (10 kg)', icon: 'squat', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
-        { name: 'Pull-overs', icon: 'pullover', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 0, switchSec: 0 },
+        { name: 'Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 0, switchSec: 0 },
+        { name: 'Clean + Press Rechts (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 0 },
+        { name: 'Clean + Press Links (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 0 },
+        { name: 'Halo\'s (10 kg)', icon: 'stretch', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 0, switchSec: 0 },
+        { name: 'Squats Rechts (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 0 },
+        { name: 'Squats Links (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 0 },
+        { name: 'Pull-overs (10 kg)', icon: 'pullover', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 0, switchSec: 0 },
         { name: 'Goblet Squats (24 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 5, rest: 60, switchSec: 0 }
       ]
     },
     {
       id: 'w_interval_3m',
       name: 'Interval & Conditie (10x 3 min)',
-      desc: 'Bloktraining met 10 herhalingen van 3 minuten werk en rust.',
+      desc: 'Bloktraining met 10 herhalingen van 3 minuten.',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
         { name: 'Warming-up', icon: 'bike', sideMode: 'bilateral', sets: 1, mode: 'time', value: 300, rest: 30, switchSec: 0 },
@@ -474,12 +476,13 @@
     preview.innerHTML = w.blocks.map(b => {
       const target = b.mode === 'time' ? formatTime(b.value) : `${b.value} reps`;
       const side = b.sideMode === 'unilateral' ? ' • 2x eenzijdig (L+R)' : '';
+      const restInfo = b.rest > 0 ? ` • ${b.rest}s rust` : '';
       return `
         <div class="step-row">
           ${ICONS[b.icon] || ICONS.kettlebell}
           <div>
             <strong>${b.name}</strong>
-            <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${target}${side} • ${b.rest}s rust</div>
+            <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${target}${side}${restInfo}</div>
           </div>
         </div>
       `;
@@ -526,7 +529,7 @@
       mode: document.getElementById('exMode').value,
       value: parseInt(document.getElementById('exValue').value, 10) || 30,
       rest: parseInt(document.getElementById('exRest').value, 10) || 0,
-      switchSec: parseInt(document.getElementById('exSwitch').value, 10) || 5
+      switchSec: parseInt(document.getElementById('exSwitch').value, 10) || 0
     });
     document.getElementById('exName').value = '';
     renderBuilderList();
@@ -539,7 +542,7 @@
       <div class="step-row" style="justify-content:space-between;">
         <div>
           <strong>${b.name}</strong>
-          <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${b.mode === 'time' ? b.value + 's' : b.value + ' reps'} (${b.sideMode === 'unilateral' ? 'L+R' : '2-zijdig'})</div>
+          <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${b.mode === 'time' ? b.value + 's' : b.value + ' reps'} (${b.sideMode === 'unilateral' ? 'L+R' : 'enkel'})</div>
         </div>
         <button class="btn-danger btn-sm" onclick="builderBlocks.splice(${idx},1); renderBuilderList();">✕</button>
       </div>
@@ -575,50 +578,40 @@
     const title = document.getElementById('importTitle').value.trim() || 'Geïmporteerde Training';
 
     const lines = raw.split(/\n+/).map(l => l.replace(/^[\*\-\•\d\.\)]+\s*/, '').trim()).filter(Boolean);
-    let globalSets = 3;
-    const roundMatch = raw.match(/(\d+)\s*(?:rondes|rounds|sets)/i);
+    let globalSets = 10;
+    const roundMatch = raw.match(/(\d+)\s*(?:x\b|rondes|rounds|sets)/i);
     if (roundMatch) globalSets = parseInt(roundMatch[1], 10);
 
     const parsedBlocks = [];
     lines.forEach(line => {
-      if (/^\d+\s*(?:rondes|rounds|sets)\s*:?$/i.test(line)) return;
+      if (/^rust\b/i.test(line) || /^\d+\s*(?:rondes|rounds|sets)\s*:?$/i.test(line)) return;
 
-      const isUni = /per\s*(?:been|zijde|arm|kant)|eenzijdig|links\s*en\s*rechts/i.test(line);
+      const hasExplicitSide = /\b(rechts|links)\b/i.test(line);
+      const isUni = !hasExplicitSide && /per\s*(?:been|zijde|arm|kant)|eenzijdig|links\s*en\s*rechts/i.test(line);
+
       let sets = globalSets;
-      const setPrefix = line.match(/^(\d+)\s*[x×]\s*(\d+)\s*(min|sec|s)?\s+(.*)/i);
-
       let mode = 'reps';
       let value = 10;
       let cleanName = line;
 
-      if (setPrefix) {
-        sets = parseInt(setPrefix[1], 10);
-        value = parseInt(setPrefix[2], 10);
-        if (setPrefix[3]) {
-          mode = 'time';
-          if (/min/i.test(setPrefix[3])) value *= 60;
-        }
-        cleanName = setPrefix[4];
-      } else {
-        const timeMatch = line.match(/(\d+)\s*(min|sec|s)\b/i);
-        const repMatch = line.match(/^(\d+)\s+([a-zA-Z].*)/);
-        if (timeMatch) {
-          mode = 'time';
-          value = parseInt(timeMatch[1], 10) * (/min/i.test(timeMatch[2]) ? 60 : 1);
-          cleanName = line.replace(timeMatch[0], '').trim();
-        } else if (repMatch) {
-          mode = 'reps';
-          value = parseInt(repMatch[1], 10);
-          cleanName = repMatch[2];
-        }
+      const timeMatch = line.match(/(\d+)\s*(min|sec|s)\b/i);
+      const repMatch = line.match(/^(\d+)\s+(.+)/);
+      if (timeMatch) {
+        mode = 'time';
+        value = parseInt(timeMatch[1], 10) * (/min/i.test(timeMatch[2]) ? 60 : 1);
+        cleanName = line.replace(timeMatch[0], '').trim();
+      } else if (repMatch) {
+        mode = 'reps';
+        value = parseInt(repMatch[1], 10);
+        cleanName = repMatch[2].trim();
       }
 
-      cleanName = cleanName.replace(/\(.*?\)/g, '').replace(/per\s*(?:been|zijde|arm|kant)/gi, '').trim() || 'Oefening';
+      cleanName = cleanName.replace(/per\s*(?:been|zijde|arm|kant)/gi, '').trim() || 'Oefening';
 
       let icon = 'kettlebell';
       if (/pull[\s-]?over/i.test(cleanName)) icon = 'pullover';
       else if (/squat|lunge|step/i.test(cleanName)) icon = 'squat';
-      else if (/press|row|push|pull/i.test(cleanName)) icon = 'press';
+      else if (/press|clean|row|push|pull/i.test(cleanName)) icon = 'press';
       else if (/plank|bug|core|bridge|bird/i.test(cleanName)) icon = 'core';
       else if (/bike|fiets|roei|run/i.test(cleanName)) icon = 'bike';
       else if (/stretch|pose|book|cat|halo/i.test(cleanName)) icon = 'stretch';
@@ -630,12 +623,13 @@
         sets,
         mode,
         value,
-        rest: 30,
+        rest: 0,
         switchSec: isUni ? 5 : 0
       });
     });
 
     if (!parsedBlocks.length) return alert('Kon geen oefeningen herkennen in deze tekst.');
+    parsedBlocks[parsedBlocks.length - 1].rest = 60;
 
     const imported = {
       id: 'imp_' + Date.now(),
@@ -708,24 +702,26 @@
 
   function buildTimeline(workout) {
     const steps = [];
-    workout.blocks.forEach((b, bIdx) => {
-      for (let s = 1; s <= b.sets; s++) {
+    const maxSets = Math.max(1, ...workout.blocks.map(b => b.sets || 1));
+
+    for (let s = 1; s <= maxSets; s++) {
+      workout.blocks.forEach((b) => {
+        if (s > (b.sets || 1)) return;
         if (b.sideMode === 'unilateral') {
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', mode: b.mode, value: b.value, progress: `${b.name} • Set ${s}/${b.sets}` });
+          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', mode: b.mode, value: b.value, progress: `Set ${s}/${maxSets} • ${b.name}` });
           if (b.switchSec > 0) {
-            steps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Maak klaar voor RECHTS', mode: 'time', value: b.switchSec, progress: `${b.name} • Set ${s}/${b.sets}` });
+            steps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Maak klaar voor RECHTS', mode: 'time', value: b.switchSec, progress: `Set ${s}/${maxSets} • ${b.name}` });
           }
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', mode: b.mode, value: b.value, progress: `${b.name} • Set ${s}/${b.sets}` });
+          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', mode: b.mode, value: b.value, progress: `Set ${s}/${maxSets} • ${b.name}` });
         } else {
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', mode: b.mode, value: b.value, progress: `${b.name} • Set ${s}/${b.sets}` });
+          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', mode: b.mode, value: b.value, progress: `Set ${s}/${maxSets} • ${b.name}` });
         }
 
-        const isVeryLast = (bIdx === workout.blocks.length - 1 && s === b.sets);
-        if (b.rest > 0 && !isVeryLast) {
-          steps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', mode: 'time', value: b.rest, progress: `Herstel na set ${s}/${b.sets}` });
+        if (b.rest > 0 && s < maxSets) {
+          steps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', mode: 'time', value: b.rest, progress: `Rust na set ${s}/${maxSets}` });
         }
-      }
-    });
+      });
+    }
     return steps;
   }
 
