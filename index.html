@@ -88,8 +88,8 @@
 
         <div id="exercisePreviewList" style="margin-bottom:10px;"></div>
 
-        <button class="btn-p" onclick="startWorkout(false)">▶ Start Workout</button>
-        <button class="btn-sp" onclick="startWorkout(true)">🎵 Spotify & Start</button>
+        <button class="btn-p" onclick="startWorkout()">▶ Start Workout</button>
+        <button class="btn-sp" onclick="openActiveSpotify()">🎵 Spotify</button>
       </div>
     </div>
 
@@ -108,7 +108,7 @@
           <button class="btn-p" onclick="nextStep()">⏭ Volgende</button>
         </div>
         <div class="g2">
-          <button class="btn-sp" style="margin-top:0;" onclick="openActiveSpotify()">🎵 Playlist</button>
+          <button class="btn-sp" style="margin-top:0;" onclick="openActiveSpotify()">🎵 Spotify</button>
           <button class="btn-d" style="width:100%;" onclick="stopWorkout()">⏹ Stop</button>
         </div>
       </div>
@@ -365,7 +365,6 @@
         const restSec = Math.max(0, TARGET_ROUND_SEC - activePlusSwitchSec);
         if (restSec>0) roundSteps.push({ phase:'rest', name:'Rust', icon:'stretch', side:'', reps:0, duration:restSec, weightKg:null, progress:`Rust na set ${s}/${maxSets}` });
       } else if (s===maxSets && (rb?.rest || 0) > 0) {
-        // Laatste set: vul aan tot exact 3:00 (180s) zodat alle 10 sets exact 30:00 + 0:15 = 30:15 zijn
         const tailSec = Math.max(0, TARGET_ROUND_SEC - activePlusSwitchSec);
         if (tailSec>0) roundSteps.push({ phase:'rest', name:'Einde set', icon:'stretch', side:'', reps:0, duration:tailSec, weightKg:null, progress:`Set ${s}/${maxSets}` });
       }
@@ -377,9 +376,8 @@
 
   const remTotal = (idx, rem) => { let t=rem; for(let i=idx+1;i<timeline.length;i++) t+=(timeline[i].duration||0); return t; };
 
-  function startWorkout(openSp) {
+  function startWorkout() {
     const w = workouts.find(item=>item.id===selectedWorkoutId); if (!w) return;
-    if (openSp) window.open(w.spotify||DEFAULT_SPOTIFY_URL, '_blank');
     timeline = buildTimeline(w); stepIndex = 0; isPaused = false;
     document.getElementById('setupView').style.display='none'; document.getElementById('activeTimerView').style.display='block';
     requestWakeLock(); loadStep(0);
