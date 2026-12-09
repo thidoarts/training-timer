@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Training Timer</title>
+
+  <!-- PWA & Mobiele Meta-tags voor GitHub Pages (repository: training-timer) -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Training Timer" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Persoonlijke workout & interval timer met unilaterale ondersteuning, Spotify koppeling en slimme import." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono voor strakke cijfers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Voorkom horizontaal scrollen en maak scrollbars subtiel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Circulaire voortgangsanimatie */
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
+
+  <!-- Toast / Meldingen container (vervangt alert()) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+  <!-- Bevestigingsmodal (vervangt confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Bevestigen</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-5">Weet je het zeker?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm transition">Annuleren</button>
+        <button id="confirm-ok" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition">Ja, doorgaan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bovenbalk: App titel, Status indicators & Training Selector -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-2xl mx-auto px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold shadow-lg shadow-emerald-500/20">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2 2" />
+              <path d="M9 2h6" />
+              <path d="M12 2v2" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight text-white leading-none">Training Timer</h1>
+            <div class="flex items-center gap-2 mt-1">
+              <!-- Wake Lock Indicator -->
+              <span id="wakelock-badge" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                <span id="wakelock-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                <span id="wakelock-text">Scherm slaapstand normaal</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio & Spraak snelknoppen -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-toggle-speech" onclick="toggleSpeech()" title="Spraakaankondigingen aan/uit"
+            class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-emerald-400 transition flex items-center gap-1 text-xs font-semibold">
+            <svg id="icon-speech-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+              <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+            <span class="hidden sm:inline">Spraak</span>
+          </button>
+
+          <button id="btn-toggle-sound" onclick="toggleSound()" title="Piepjes aan/uit"
+            class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-emerald-400 transition flex items-center gap-1 text-xs font-semibold">
+            <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Training Keuzemenu -->
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <select id="workout-select" onchange="selectWorkout(this.value)"
+            class="w-full appearance-none bg-slate-900 border border-slate-700/90 hover:border-slate-600 rounded-xl px-3.5 py-2.5 pr-9 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-400">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+        </div>
+        <button onclick="duplicateCurrentWorkout()" title="Training dupliceren"
+          class="p-2.5 rounded-xl bg-slate-900 border border-slate-700/90 hover:bg-slate-800 text-slate-300 transition" aria-label="Dupliceren">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+        </button>
+        <button onclick="createNewWorkout()" title="Nieuwe lege training"
+          class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 text-emerald-400 transition" aria-label="Nieuwe training">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoofdinhoud -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 pt-4 pb-28">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: WORKOUT (Actieve Timer & Opeenvolging)             -->
+    <!-- ========================================================= -->
+    <section id="tab-workout" class="space-y-4">
+
+      <!-- Hoofdkaart Actieve Stap -->
+      <div id="active-card" class="bg-slate-900/95 border border-slate-800 rounded-3xl p-5 shadow-xl relative overflow-hidden">
+        <!-- Bovenste rij: Status badge + Zijde badge + Totale voortgang -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <span id="phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              KLAAR VOOR START
+            </span>
+            <span id="side-badge" class="hidden px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              LINKS
+            </span>
+          </div>
+          <div class="text-xs font-mono font-semibold text-slate-400">
+            Stap <span id="step-counter" class="text-white">1/1</span> • <span id="total-remaining-time">00:00</span>
+          </div>
+        </div>
+
+        <!-- Midden: Illustratie + Oefening naam + Set info -->
+        <div class="flex flex-col items-center text-center my-2">
+          <div id="exercise-illustration" class="w-24 h-24 rounded-2xl bg-slate-800/80 border border-slate-700/70 flex items-center justify-center text-emerald-400 mb-3 shadow-inner">
+            <!-- SVG wordt dynamisch ingeladen -->
+          </div>
+
+          <h2 id="current-exercise-name" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+            Kettlebell Swing
+          </h2>
+          <p id="current-set-info" class="text-sm font-medium text-slate-400 mt-1">
+            Set 1 van 3 • Tweezijdig
+          </p>
+        </div>
+
+        <!-- Timer Cirkel OF Herhalingen Display -->
+        <div class="my-5 flex flex-col items-center justify-center">
+          <!-- Tijd-weergave (Circulaire voortgang + grote klok) -->
+          <div id="timer-display-wrapper" class="relative w-52 h-52 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="88" stroke="#1e293b" stroke-width="10" fill="none" />
+              <circle id="progress-circle" class="progress-ring__circle" cx="100" cy="100" r="88"
+                stroke="#10b981" stroke-width="10" stroke-linecap="round" fill="none"
+                stroke-dasharray="552.92" stroke-dashoffset="0" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-clock" class="font-mono text-5xl font-extrabold tracking-tight text-white tabular-nums">
+                00:45
+              </span>
+              <span id="timer-subtext" class="text-xs font-semibold uppercase tracking-widest text-slate-400 mt-1">
+                Werk tijd
+              </span>
+            </div>
+          </div>
+
+          <!-- Herhalingen-weergave (voor 'Herhalingen' blokken) -->
+          <div id="reps-display-wrapper" class="hidden w-full max-w-xs flex flex-col items-center py-3">
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl px-8 py-5 text-center w-full mb-4">
+              <span id="reps-count-display" class="font-mono text-5xl font-extrabold text-emerald-400 tabular-nums">12</span>
+              <span class="block text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">Herhalingen</span>
+            </div>
+            <button onclick="completeRepSet()"
+              class="w-full py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              Set afronden / Volgende
+            </button>
+          </div>
+        </div>
+
+        <!-- Hoofdbediening: Vorige | Start/Pauze | Volgende | Reset -->
+        <div class="grid grid-cols-4 gap-2.5 pt-2">
+          <button onclick="prevStep()" title="Vorige stap"
+            class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-semibold flex items-center justify-center transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polygon points="19 20 9 12 19 4 19 20"/>
+              <line x1="5" y1="19" x2="5" y2="5"/>
+            </svg>
+          </button>
+
+          <button id="btn-play-pause" onclick="togglePlayPause()"
+            class="col-span-2 py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
+            <svg id="icon-play" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            <svg id="icon-pause" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16"/>
+              <rect x="14" y="4" width="4" height="16"/>
+            </svg>
+            <span id="play-pause-label">Start Workout</span>
+          </button>
+
+          <button onclick="nextStep(true)" title="Volgende stap"
+            class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-semibold flex items-center justify-center transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polygon points="5 4 15 12 5 20 5 4"/>
+              <line x1="19" y1="5" x2="19" y2="19"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Extra actiebalk: Start met Spotify + Reset -->
+        <div class="flex items-center gap-2.5 mt-3 pt-3 border-t border-slate-800/80">
+          <button id="btn-start-spotify" onclick="startWithSpotify()"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-[#1DB954]/15 hover:bg-[#1DB954]/25 border border-[#1DB954]/40 text-[#1ed760] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+            </svg>
+            <span>Start met Spotify</span>
+          </button>
+
+          <button onclick="resetWorkout()"
+            class="py-2.5 px-3.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Straks / Opeenvolging van oefeningen -->
+      <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Opeenvolging & Straks</h3>
+          <span id="up-next-count" class="text-xs font-mono text-slate-500"></span>
+        </div>
+        <div id="timeline-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <!-- Wordt dynamisch gevuld -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: BUILDER (Training & Oefeningen Bewerken)           -->
+    <!-- ========================================================= -->
+    <section id="tab-builder" class="hidden space-y-5">
+
+      <!-- Training Instellingen Kaart -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">Training Instellingen</h2>
+          <button onclick="deleteCurrentWorkout()" class="text-xs font-semibold text-rose-400 hover:text-rose-300 px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 transition">
+            Verwijder training
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Naam van de training</label>
+            <input id="builder-workout-name" type="text" oninput="updateWorkoutMeta()"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">
+              Spotify Playlist URL of URI <span class="text-slate-500 font-normal">(optioneel)</span>
+            </label>
+            <input id="builder-spotify-url" type="text" placeholder="https://open.spotify.com/playlist/..." oninput="updateWorkoutMeta()"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#1DB954]" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Lijst met Onderdelen / Blokken -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400">Oefeningen & Blokken</h3>
+          <button onclick="openBlockModal()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Oefening toevoegen
+          </button>
+        </div>
+
+        <div id="builder-blocks-list" class="space-y-2.5">
+          <!-- Wordt dynamisch gevuld -->
+        </div>
+      </div>
+
+      <!-- Back-up & Herstel (JSON Export / Import) -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Back-up & Delen (JSON)</h3>
+        <p class="text-xs text-slate-400">Bewaar een reservekopie van al je trainingen of zet ze over naar een ander apparaat.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportWorkoutsJSON()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+            Kopieer JSON back-up
+          </button>
+          <button onclick="toggleJsonImportBox()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+            Plak JSON back-up
+          </button>
+          <button onclick="resetToDefaultWorkouts()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800/60 hover:bg-rose-950/50 text-slate-400 hover:text-rose-300 text-xs font-semibold transition">
+            Herstel standaard trainingen
+          </button>
+        </div>
+        <div id="json-import-box" class="hidden space-y-2 pt-2">
+          <textarea id="json-import-textarea" rows="4" placeholder="Plak hier je eerder gekopieerde JSON tekst..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <button onclick="importWorkoutsJSON()"
+            class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
+            Back-up inladen
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: SLIMME IMPORT (WhatsApp / Facebook filmpjes tekst) -->
+    <!-- ========================================================= -->
+    <section id="tab-import" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-2">
+            WhatsApp & Facebook Parser
+          </span>
+          <h2 class="text-lg font-extrabold text-white">Workout importeren uit tekst</h2>
+          <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+            Plak de beschrijving van een Facebook-filmpje of een appje uit WhatsApp. De parser herkent automatisch sets, herhalingen, tijden (sec/min) en eenzijdige oefeningen (bijv. <em>"per been"</em>, <em>"per kant"</em>, <em>"links/rechts"</em>).
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Naam voor nieuwe training</label>
+          <input id="import-workout-title" type="text" value="Geïmporteerde Training"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-400">Plak hier je tekst of oefeningenlijst</label>
+            <button onclick="fillExampleImport()" class="text-xs font-semibold text-emerald-400 hover:underline">
+              Vul voorbeeld in
+            </button>
+          </div>
+          <textarea id="import-raw-text" rows="6" oninput="parseImportPreview()"
+            placeholder="Bijv:&#10;3x 12 kettlebell swings&#10;3x 8 bulgarian split squats per been (60s rust)&#10;4x 45 sec side plank per kant&#10;10x 3 min fietsen (1 min rust)"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <!-- Live Voorbeeld van herkende oefeningen -->
+        <div id="import-preview-container" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Herkende onderdelen (<span id="import-parsed-count">0</span>)</h3>
+            <span class="text-[11px] text-slate-400">Controleer voor opslaan</span>
+          </div>
+          <div id="import-preview-list" class="space-y-2"></div>
+
+          <button onclick="saveImportedWorkout()"
+            class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition mt-2">
+            Opslaan als nieuwe training & openen
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Vaste Navigatiebalk onderaan (Mobiel-eerst) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 h-16 px-2">
+      <button onclick="switchTab('workout')" id="nav-workout"
+        class="flex flex-col items-center justify-center gap-1 text-emerald-400 font-bold text-xs transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/>
+        </svg>
+        <span>Workout</span>
+      </button>
+
+      <button onclick="switchTab('builder')" id="nav-builder"
+        class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 font-semibold text-xs transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/>
+          <line x1="3" y1="12" x2="3.01" y2="12"/>
+          <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        <span>Builder</span>
+      </button>
+
+      <button onclick="switchTab('import')" id="nav-import"
+        class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 font-semibold text-xs transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Import</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal voor Oefening Toevoegen / Bewerken in de Builder -->
+  <div id="block-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="block-modal-title" class="text-lg font-extrabold text-white">Oefening instellen</h3>
+        <button onclick="closeBlockModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <input type="hidden" id="edit-block-index" value="-1" />
+
+      <!-- Naam -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Naam van de oefening</label>
+        <input id="block-name" type="text" placeholder="Bijv. Single-Arm Kettlebell Press"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <!-- Illustratie Keuze -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Illustratie / Icoon</label>
+        <div id="icon-picker-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <!-- Wordt gevuld via JS -->
+        </div>
+      </div>
+
+      <!-- Type: Tijd vs Herhalingen -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Type meting</label>
+          <select id="block-type" onchange="toggleBlockTypeFields()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="time">Tijd (min : sec)</option>
+            <option value="reps">Herhalingen (reps)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Aantal sets / rondes</label>
+          <input id="block-sets" type="number" min="1" max="99" value="3"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Duur (indien Tijd) -->
+      <div id="field-duration-group" class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Werkduur (minuten)</label>
+          <input id="block-min" type="number" min="0" max="120" value="0"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Werkduur (seconden)</label>
+          <input id="block-sec" type="number" min="0" max="59" value="45"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Aantal reps (indien Herhalingen) -->
+      <div id="field-reps-group" class="hidden">
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Aantal herhalingen (per kant / per set)</label>
+        <input id="block-reps" type="number" min="1" max="500" value="10"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <!-- Zijdigheid -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Zijdigheid</label>
+          <select id="block-unilateral" onchange="toggleUnilateralField()"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="false">Tweezijdig (normaal)</option>
+            <option value="true">Twee keer eenzijdig (Links → Rechts)</option>
+          </select>
+        </div>
+
+        <div id="field-switch-group" class="hidden">
+          <label class="block text-xs font-semibold text-amber-300/90 mb-1">Wisseltijd tussen Links en Rechts (seconden)</label>
+          <input id="block-switch-sec" type="number" min="0" max="60" value="5"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+      </div>
+
+      <!-- Rust na elke set -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Rust na elke set (seconden)</label>
+        <input id="block-rest-sec" type="number" min="0" max="600" value="30"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <div class="pt-2 flex gap-3">
+        <button onclick="closeBlockModal()"
+          class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+          Annuleren
+        </button>
+        <button onclick="saveBlockFromModal()"
+          class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition">
+          Opslaan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. SVG ILLUSTRATIES BIBLIOTHEEK (Minimalistische sport-lijntekeningen)
+       ========================================================================== */
+    const ILLUSTRATIONS = {
+      kettlebell: {
+        label: 'Kettlebell',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 22v-5a9 9 0 0 1 18 0v5" />
+          <path d="M17 26c0-4 6-6 15-6s15 2 15 6c3 5 4 12 1 19-3 6-9 9-16 9s-13-3-16-9c-3-7-2-14 1-19z" />
+          <path d="M25 36h14" opacity="0.5" />
+        </svg>`
+      },
+      squat: {
+        label: 'Squat',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="32" cy="12" r="5" />
+          <path d="M20 22h24" />
+          <path d="M32 17v16l-11 8 4 13" />
+          <path d="M32 33l11 8-4 13" />
+          <path d="M16 54h12M36 54h12" />
+        </svg>`
+      },
+      press: {
+        label: 'Press',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="32" cy="20" r="5" />
+          <path d="M32 25v18" />
+          <path d="M32 28l-10-6V10" />
+          <path d="M32 28l10 4v8" />
+          <circle cx="22" cy="8" r="3" fill="currentColor" />
+          <path d="M32 43l-7 13M32 43l7 13" />
+        </svg>`
+      },
+      lunge: {
+        label: 'Split Squat',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="30" cy="13" r="5" />
+          <path d="M30 18v16" />
+          <path d="M30 23l-8 7M30 23l8 7" />
+          <path d="M30 34l12 4v16" />
+          <path d="M30 34l-12 10-6 10" />
+          <path d="M38 54h9M8 54h8" />
+        </svg>`
+      },
+      plank: {
+        label: 'Plank / Core',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="14" cy="28" r="4.5" />
+          <path d="M19 30l29 7" />
+          <path d="M21 31l-4 11h7" />
+          <path d="M48 37l4 6" />
+          <line x1="8" y1="44" x2="56" y2="44" opacity="0.4" />
+        </svg>`
+      },
+      pull: {
+        label: 'Roeien / Pull',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="42" cy="16" r="5" />
+          <path d="M39 21L26 36" />
+          <path d="M35 26l-13-4" />
+          <path d="M26 36l-10 14M26 36l12 14" />
+          <line x1="12" y1="14" x2="32" y2="26" stroke-dasharray="3 3" />
+        </svg>`
+      },
+      cardio: {
+        label: 'Cardio / Fiets',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="16" cy="44" r="10" />
+          <circle cx="48" cy="44" r="10" />
+          <path d="M16 44l12-18h12l8 18" />
+          <path d="M28 26l4 18h16" />
+          <path d="M24 20h8M38 20h6" />
+        </svg>`
+      },
+      stretch: {
+        label: 'Mobiliteit',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="32" cy="14" r="5" />
+          <path d="M32 19v17" />
+          <path d="M32 22c-8-6-14-4-16 2" />
+          <path d="M32 22c8-6 14-4 16 2" />
+          <path d="M32 36l-12 16M32 36l12 16" />
+        </svg>`
+      },
+      general: {
+        label: 'Algemeen',
+        svg: `<svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 26v12M19 22v20M45 22v20M50 26v12" />
+          <line x1="19" y1="32" x2="45" y2="32" stroke-width="4" />
+        </svg>`
+      }
+    };
+
+    /* ==========================================================================
+       2. STANDAARD TRAININGEN & LOCALSTORAGE STATE
+       ========================================================================== */
+    const STORAGE_KEY = 'training_timer_workouts_v1';
+    const ACTIVE_ID_KEY = 'training_timer_active_id_v1';
+
+    const DEFAULT_WORKOUTS = [
+      {
+        id: 'w_kracht_core',
+        name: 'Kracht & Core (Eenzijdig & Balans)',
+        spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP',
+        blocks: [
+          { id: 'b1', name: 'Kettlebell Halo (opwarmen)', icon: 'kettlebell', type: 'time', durationSec: 45, reps: 10, sets: 2, unilateral: true, switchSec: 5, restSec: 15 },
+          { id: 'b2', name: 'Kettlebell Swing', icon: 'kettlebell', type: 'reps', durationSec: 40, reps: 15, sets: 3, unilateral: false, switchSec: 5, restSec: 45 },
+          { id: 'b3', name: 'Single-Arm Kettlebell Press', icon: 'press', type: 'reps', durationSec: 40, reps: 8, sets: 3, unilateral: true, switchSec: 8, restSec: 45 },
+          { id: 'b4', name: 'Bulgarian Split Squat', icon: 'lunge', type: 'reps', durationSec: 45, reps: 8, sets: 3, unilateral: true, switchSec: 10, restSec: 60 },
+          { id: 'b5', name: 'Goblet Squat', icon: 'squat', type: 'reps', durationSec: 45, reps: 12, sets: 3, unilateral: false, switchSec: 5, restSec: 45 },
+          { id: 'b6', name: 'Side Plank', icon: 'plank', type: 'time', durationSec: 35, reps: 10, sets: 3, unilateral: true, switchSec: 8, restSec: 30 }
+        ]
+      },
+      {
+        id: 'w_interval_10x3',
+        name: 'Interval & Conditie (10x 3 min)',
+        spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX32NsLKyzScr',
+        blocks: [
+          { id: 'i1', name: 'Warming-up (rustig opbouwen)', icon: 'cardio', type: 'time', durationSec: 300, reps: 1, sets: 1, unilateral: false, switchSec: 0, restSec: 30 },
+          { id: 'i2', name: 'Tempo Interval Blok', icon: 'cardio', type: 'time', durationSec: 180, reps: 1, sets: 10, unilateral: false, switchSec: 0, restSec: 60 },
+          { id: 'i3', name: 'Cooling-down (uitfietsen / uitlopen)', icon: 'stretch', type: 'time', durationSec: 300, reps: 1, sets: 1, unilateral: false, switchSec: 0, restSec: 0 }
+        ]
+      },
+      {
+        id: 'w_mobiliteit_15',
+        name: 'Mobiliteit & Herstel (15 min)',
+        spotifyUrl: '',
+        blocks: [
+          { id: 'm1', name: 'Cat-Cow & Wervelkolom', icon: 'stretch', type: 'time', durationSec: 60, reps: 10, sets: 2, unilateral: false, switchSec: 0, restSec: 10 },
+          { id: 'm2', name: '90/90 Heupmobiliteit', icon: 'stretch', type: 'time', durationSec: 45, reps: 10, sets: 2, unilateral: true, switchSec: 5, restSec: 15 },
+          { id: 'm3', name: 'World’s Greatest Stretch', icon: 'lunge', type: 'time', durationSec: 45, reps: 8, sets: 2, unilateral: true, switchSec: 5, restSec: 15 },
+          { id: 'm4', name: 'Dead Bug (gecontroleerd)', icon: 'plank', type: 'time', durationSec: 45, reps: 10, sets: 3, unilateral: false, switchSec: 0, restSec: 20 },
+          { id: 'm5', name: 'Diepe Squat Hold & Ademhaling', icon: 'squat', type: 'time', durationSec: 60, reps: 1, sets: 2, unilateral: false, switchSec: 0, restSec: 15 }
+        ]
+      }
+    ];
+
+    let workouts = [];
+    let currentWorkoutId = null;
+
+    // Timer & Workout Engine State
+    let flattenedSteps = [];
+    let currentStepIndex = 0;
+    let remainingSec = 0;
+    let isRunning = false;
+    let timerInterval = null;
+    let selectedIconKey = 'general';
+
+    // Audio & Spraak instellingen
+    let soundEnabled = true;
+    let speechEnabled = true;
+    let audioCtx = null;
+
+    // Wake Lock referentie
+    let wakeLock = null;
+
+    /* ==========================================================================
+       3. INITIALISATIE & DATA OPSLAG
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadWorkoutsFromStorage();
+      renderIconPicker();
+      renderWorkoutSelect();
+      loadActiveWorkout(currentWorkoutId);
+      setupVisibilityListener();
+    });
+
+    function loadWorkoutsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            workouts = parsed;
+          } else {
+            workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+          }
+        } else {
+          workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+          saveWorkoutsToStorage();
+        }
+      } catch (e) {
+        console.error('Fout bij lezen localStorage:', e);
+        workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+      }
+
+      const savedId = localStorage.getItem(ACTIVE_ID_KEY);
+      if (savedId && workouts.some(w => w.id === savedId)) {
+        currentWorkoutId = savedId;
+      } else {
+        currentWorkoutId = workouts[0].id;
+      }
+    }
+
+    function saveWorkoutsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
+        if (currentWorkoutId) {
+          localStorage.setItem(ACTIVE_ID_KEY, currentWorkoutId);
+        }
+      } catch (e) {
+        showToast('Opslaan in browser mislukt (opslag vol).', 'error');
+      }
+    }
+
+    function getCurrentWorkout() {
+      return workouts.find(w => w.id === currentWorkoutId) || workouts[0];
+    }
+
+    /* ==========================================================================
+       4. WORKOUT ENGINE: STAPPEN UITSPLITSEN (INCL. EENZIJDIG LINKS -> RECHTS)
+       ========================================================================== */
+    function buildFlattenedSteps(workout) {
+      const steps = [];
+      if (!workout || !workout.blocks) return steps;
+
+      workout.blocks.forEach((block, blockIdx) => {
+        const totalSets = Math.max(1, parseInt(block.sets) || 1);
+        const restSec = Math.max(0, parseInt(block.restSec) || 0);
+        const switchSec = Math.max(0, parseInt(block.switchSec) || 0);
+
+        for (let s = 1; s <= totalSets; s++) {
+          if (block.unilateral) {
+            // Stap 1: LINKS
+            steps.push({
+              phase: 'WORK',
+              blockIndex: blockIdx,
+              name: block.name,
+              icon: block.icon || 'general',
+              type: block.type,
+              durationSec: block.durationSec || 30,
+              reps: block.reps || 10,
+              setNum: s,
+              totalSets: totalSets,
+              side: 'LINKS',
+              unilateral: true
+            });
+
+            // Optionele wisseltijd tussen Links en Rechts
+            if (switchSec > 0) {
+              steps.push({
+                phase: 'SWITCH',
+                blockIndex: blockIdx,
+                name: `Wissel kant → ${block.name}`,
+                icon: block.icon || 'general',
+                type: 'time',
+                durationSec: switchSec,
+                reps: 0,
+                setNum: s,
+                totalSets: totalSets,
+                side: 'RECHTS STRAKS',
+                unilateral: true
+              });
+            }
+
+            // Stap 2: RECHTS
+            steps.push({
+              phase: 'WORK',
+              blockIndex: blockIdx,
+              name: block.name,
+              icon: block.icon || 'general',
+              type: block.type,
+              durationSec: block.durationSec || 30,
+              reps: block.reps || 10,
+              setNum: s,
+              totalSets: totalSets,
+              side: 'RECHTS',
+              unilateral: true
+            });
+          } else {
+            // Tweezijdig (normaal)
+            steps.push({
+              phase: 'WORK',
+              blockIndex: blockIdx,
+              name: block.name,
+              icon: block.icon || 'general',
+              type: block.type,
+              durationSec: block.durationSec || 30,
+              reps: block.reps || 10,
+              setNum: s,
+              totalSets: totalSets,
+              side: null,
+              unilateral: false
+            });
+          }
+
+          // Rust na de set (behalve als het de allerlaatste stap van de hele training is en restSec 0 is)
+          const isVeryLastSet = (blockIdx === workout.blocks.length - 1) && (s === totalSets);
+          if (restSec > 0 && !isVeryLastSet) {
+            steps.push({
+              phase: 'REST',
+              blockIndex: blockIdx,
+              name: 'Rust & Herstel',
+              icon: block.icon || 'general',
+              type: 'time',
+              durationSec: restSec,
+              reps: 0,
+              setNum: s,
+              totalSets: totalSets,
+              side: null,
+              unilateral: false
+            });
+          }
+        }
+      });
+
+      return steps;
+    }
+
+    function loadActiveWorkout(id) {
+      stopTimer();
+      currentWorkoutId = id;
+      saveWorkoutsToStorage();
+
+      const workout = getCurrentWorkout();
+      flattenedSteps = buildFlattenedSteps(workout);
+      currentStepIndex = 0;
+
+      if (flattenedSteps.length > 0) {
+        remainingSec = flattenedSteps[0].durationSec;
+      } else {
+        remainingSec = 0;
+      }
+
+      updateWorkoutSelectValue();
+      renderWorkoutUI();
+      renderBuilderUI();
+    }
+
+    /* ==========================================================================
+       5. TIMER BESTURING, AUDIO & SPRAAK
+       ========================================================================== */
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeep(freq = 880, duration = 0.15, type = 'sine') {
+      if (!soundEnabled) return;
+      try {
+        initAudioContext();
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Negeer audio fouten als browser blokkeert
+      }
+    }
+
+    function playTransitionSound(phase) {
+      if (phase === 'WORK') {
+        playBeep(660, 0.12);
+        setTimeout(() => playBeep(990, 0.25), 140);
+      } else if (phase === 'SWITCH') {
+        playBeep(780, 0.15);
+        setTimeout(() => playBeep(780, 0.15), 180);
+      } else if (phase === 'REST') {
+        playBeep(520, 0.28);
+      } else if (phase === 'DONE') {
+        playBeep(523, 0.15);
+        setTimeout(() => playBeep(659, 0.15), 160);
+        setTimeout(() => playBeep(784, 0.15), 320);
+        setTimeout(() => playBeep(1046, 0.4), 480);
+      }
+    }
+
+    function speakText(text) {
+      if (!speechEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'nl-NL';
+        utterance.rate = 1.05;
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        // Negeer als spraak niet beschikbaar is
+      }
+    }
+
+    function announceCurrentStep() {
+      const step = flattenedSteps[currentStepIndex];
+      if (!step) return;
+
+      if (step.phase === 'WORK') {
+        const sideText = step.side ? `, ${step.side.toLowerCase()}` : '';
+        const amountText = step.type === 'reps' ? `, ${step.reps} herhalingen` : '';
+        speakText(`${step.name}${sideText}${amountText}`);
+      } else if (step.phase === 'SWITCH') {
+        speakText(`Wissel naar rechts`);
+      } else if (step.phase === 'REST') {
+        const nextStepObj = flattenedSteps[currentStepIndex + 1];
+        if (nextStepObj && nextStepObj.phase === 'WORK') {
+          const sideHint = nextStepObj.side ? ` (${nextStepObj.side.toLowerCase()})` : '';
+          speakText(`Rust. Straks: ${nextStepObj.name}${sideHint}`);
+        } else {
+          speakText('Rust');
+        }
+      }
+    }
+
+    function togglePlayPause() {
+      if (flattenedSteps.length === 0) {
+        showToast('Deze training heeft nog geen oefeningen.', 'info');
+        return;
+      }
+
+      initAudioContext();
+
+      if (isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      if (isRunning) return;
+      isRunning = true;
+      requestWakeLock();
+
+      const step = flattenedSteps[currentStepIndex];
+      // Als we helemaal aan het begin starten, kondig stap 1 aan
+      if (step && ((step.type === 'time' && remainingSec === step.durationSec) || step.type === 'reps')) {
+        playTransitionSound(step.phase);
+        announceCurrentStep();
+      }
+
+      updatePlayPauseButton();
+
+      timerInterval = setInterval(() => {
+        const current = flattenedSteps[currentStepIndex];
+        if (!current) {
+          stopTimer();
+          return;
+        }
+
+        // Bij een 'reps' stap loopt geen afteller, wacht op gebruiker
+        if (current.type === 'reps' && current.phase === 'WORK') {
+          return;
+        }
+
+        if (remainingSec > 1) {
+          remainingSec--;
+          // Aftelpiepjes op 3, 2, 1
+          if (remainingSec <= 3 && remainingSec >= 1) {
+            playBeep(600, 0.1);
+          }
+          renderTimerDisplayOnly();
+        } else {
+          // Stap afgelopen -> ga naar volgende
+          nextStep(false);
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      isRunning = false;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      releaseWakeLock();
+      updatePlayPauseButton();
+    }
+
+    function stopTimer() {
+      isRunning = false;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      releaseWakeLock();
+      updatePlayPauseButton();
+    }
+
+    function completeRepSet() {
+      initAudioContext();
+      if (!isRunning) {
+        // Als gebruiker op 'Set afronden' klikt terwijl timer nog niet liep, zet hem actief voor de rusttimer daarna
+        isRunning = true;
+        requestWakeLock();
+        updatePlayPauseButton();
+        if (!timerInterval) {
+          timerInterval = setInterval(() => {
+            const current = flattenedSteps[currentStepIndex];
+            if (!current) { stopTimer(); return; }
+            if (current.type === 'reps' && current.phase === 'WORK') return;
+            if (remainingSec > 1) {
+              remainingSec--;
+              if (remainingSec <= 3 && remainingSec >= 1) playBeep(600, 0.1);
+              renderTimerDisplayOnly();
+            } else {
+              nextStep(false);
+            }
+          }, 1000);
+        }
+      }
+      nextStep(false);
+    }
+
+    function nextStep(manual = false) {
+      if (currentStepIndex < flattenedSteps.length - 1) {
+        currentStepIndex++;
+        const next = flattenedSteps[currentStepIndex];
+        remainingSec = next.durationSec;
+
+        if (isRunning || !manual) {
+          playTransitionSound(next.phase);
+          announceCurrentStep();
+        }
+        renderWorkoutUI();
+      } else {
+        // Training voltooid!
+        stopTimer();
+        playTransitionSound('DONE');
+        speakText('Training voltooid! Goed gewerkt.');
+        showToast('Training voltooid! Lekker bezig geweest.', 'success');
+        currentStepIndex = 0;
+        remainingSec = flattenedSteps[0] ? flattenedSteps[0].durationSec : 0;
+        renderWorkoutUI();
+      }
+    }
+
+    function prevStep() {
+      if (flattenedSteps.length === 0) return;
+      const current = flattenedSteps[currentStepIndex];
+      // Als we al > 3 sec bezig zijn in huidige stap, reset eerst huidige stap
+      if (current && current.type === 'time' && (current.durationSec - remainingSec) > 3) {
+        remainingSec = current.durationSec;
+      } else if (currentStepIndex > 0) {
+        currentStepIndex--;
+        remainingSec = flattenedSteps[currentStepIndex].durationSec;
+      }
+      renderWorkoutUI();
+    }
+
+    function resetWorkout() {
+      stopTimer();
+      currentStepIndex = 0;
+      remainingSec = flattenedSteps[0] ? flattenedSteps[0].durationSec : 0;
+      renderWorkoutUI();
+      showToast('Workout gereset naar het begin.', 'info');
+    }
+
+    /* ==========================================================================
+       6. SCREEN WAKE LOCK API (Scherm aan houden tijdens workout)
+       ========================================================================== */
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        updateWakeLockUI(false, 'Wake Lock niet ondersteund');
+        return;
+      }
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        updateWakeLockUI(true, 'Scherm blijft aan');
+        wakeLock.addEventListener('release', () => {
+          if (!isRunning) {
+            updateWakeLockUI(false, 'Scherm slaapstand normaal');
+          }
+        });
+      } catch (err) {
+        updateWakeLockUI(false, 'Scherm slaapstand normaal');
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLock !== null) {
+        try {
+          await wakeLock.release();
+          wakeLock = null;
+        } catch (e) {}
+      }
+      updateWakeLockUI(false, 'Scherm slaapstand normaal');
+    }
+
+    function setupVisibilityListener() {
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible' && isRunning) {
+          await requestWakeLock();
+        }
+      });
+    }
+
+    function updateWakeLockUI(active, text) {
+      const dot = document.getElementById('wakelock-dot');
+      const label = document.getElementById('wakelock-text');
+      label.textContent = text;
+      if (active) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        label.className = 'text-emerald-400 font-semibold';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-600';
+        label.className = 'text-slate-400';
+      }
+    }
+
+    /* ==========================================================================
+       7. SPOTIFY KOPPELING
+       ========================================================================== */
+    function startWithSpotify() {
+      const workout = getCurrentWorkout();
+      const url = (workout && workout.spotifyUrl) ? workout.spotifyUrl.trim() : '';
+
+      if (!url) {
+        showToast('Geen Spotify playlist ingesteld voor deze training. Stel hem in bij "Builder".', 'info');
+        startTimer();
+        return;
+      }
+
+      // Open Spotify in nieuw tabblad / app
+      window.open(url, '_blank', 'noopener');
+      showToast('Spotify geopend! Workout-timer gestart.', 'success');
+      if (!isRunning) {
+        startTimer();
+      }
+    }
+
+    /* ==========================================================================
+       8. UI RENDERING (WORKOUT SCHERM)
+       ========================================================================== */
+    function formatSeconds(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function calculateRemainingTotalSeconds() {
+      let total = 0;
+      for (let i = currentStepIndex; i < flattenedSteps.length; i++) {
+        const st = flattenedSteps[i];
+        if (i === currentStepIndex) {
+          total += (st.type === 'time') ? remainingSec : 25; // schatting 25s voor openstaande reps set
+        } else {
+          total += (st.type === 'time') ? st.durationSec : 25;
+        }
+      }
+      return total;
+    }
+
+    function renderWorkoutUI() {
+      const step = flattenedSteps[currentStepIndex];
+      const phaseBadge = document.getElementById('phase-badge');
+      const sideBadge = document.getElementById('side-badge');
+      const stepCounter = document.getElementById('step-counter');
+      const totalRem = document.getElementById('total-remaining-time');
+      const illusBox = document.getElementById('exercise-illustration');
+      const exName = document.getElementById('current-exercise-name');
+      const setInfo = document.getElementById('current-set-info');
+
+      if (!step) {
+        exName.textContent = 'Geen oefeningen';
+        setInfo.textContent = 'Voeg oefeningen toe in de Builder';
+        illusBox.innerHTML = ILLUSTRATIONS.general.svg;
+        stepCounter.textContent = '0/0';
+        totalRem.textContent = '00:00';
+        renderTimeline();
+        return;
+      }
+
+      stepCounter.textContent = `${currentStepIndex + 1}/${flattenedSteps.length}`;
+      totalRem.textContent = `~${formatSeconds(calculateRemainingTotalSeconds())}`;
+
+      // Illustratie & Naam
+      const iconObj = ILLUSTRATIONS[step.icon] || ILLUSTRATIONS.general;
+      illusBox.innerHTML = iconObj.svg;
+      exName.textContent = step.name;
+
+      // Phase styling & badges
+      if (step.phase === 'WORK') {
+        phaseBadge.textContent = 'WERK';
+        phaseBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        illusBox.className = 'w-24 h-24 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-3 shadow-inner';
+      } else if (step.phase === 'SWITCH') {
+        phaseBadge.textContent = 'WISSEL KANT';
+        phaseBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        illusBox.className = 'w-24 h-24 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3 shadow-inner';
+      } else {
+        phaseBadge.textContent = 'RUST';
+        phaseBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/40';
+        illusBox.className = 'w-24 h-24 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-3 shadow-inner';
+      }
+
+      // Zijde badge (LINKS / RECHTS)
+      if (step.side) {
+        sideBadge.classList.remove('hidden');
+        sideBadge.textContent = step.side;
+        if (step.side === 'LINKS') {
+          sideBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/40';
+        } else {
+          sideBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        }
+      } else {
+        sideBadge.classList.add('hidden');
+      }
+
+      // Set info
+      const sideLabel = step.unilateral ? 'Eenzijdig (Links → Rechts)' : 'Tweezijdig';
+      setInfo.textContent = `Set ${step.setNum} van ${step.totalSets} • ${sideLabel}`;
+
+      // Timer vs Reps weergave
+      const timerWrap = document.getElementById('timer-display-wrapper');
+      const repsWrap = document.getElementById('reps-display-wrapper');
+
+      if (step.type === 'reps' && step.phase === 'WORK') {
+        timerWrap.classList.add('hidden');
+        repsWrap.classList.remove('hidden');
+        document.getElementById('reps-count-display').textContent = step.reps;
+      } else {
+        repsWrap.classList.add('hidden');
+        timerWrap.classList.remove('hidden');
+        renderTimerDisplayOnly();
+      }
+
+      updatePlayPauseButton();
+      renderTimeline();
+    }
+
+    function renderTimerDisplayOnly() {
+      const step = flattenedSteps[currentStepIndex];
+      if (!step) return;
+
+      const clock = document.getElementById('timer-clock');
+      const subtext = document.getElementById('timer-subtext');
+      const circle = document.getElementById('progress-circle');
+
+      clock.textContent = formatSeconds(remainingSec);
+
+      if (step.phase === 'WORK') {
+        subtext.textContent = 'Werk tijd';
+        circle.setAttribute('stroke', '#10b981');
+      } else if (step.phase === 'SWITCH') {
+        subtext.textContent = 'Wissel van kant';
+        circle.setAttribute('stroke', '#f59e0b');
+      } else {
+        subtext.textContent = 'Rust tijd';
+        circle.setAttribute('stroke', '#38bdf8');
+      }
+
+      // Cirkel omtrek = 2 * PI * 88 ≈ 552.92
+      const circumference = 552.92;
+      const total = Math.max(1, step.durationSec);
+      const ratio = Math.max(0, Math.min(1, remainingSec / total));
+      const offset = circumference * (1 - ratio);
+      circle.style.strokeDashoffset = offset;
+    }
+
+    function updatePlayPauseButton() {
+      const btn = document.getElementById('btn-play-pause');
+      const iconPlay = document.getElementById('icon-play');
+      const iconPause = document.getElementById('icon-pause');
+      const label = document.getElementById('play-pause-label');
+
+      if (isRunning) {
+        btn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition';
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        label.textContent = 'Pauzeren';
+      } else {
+        btn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition';
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+        label.textContent = currentStepIndex > 0 ? 'Hervatten' : 'Start Workout';
+      }
+    }
+
+    function renderTimeline() {
+      const list = document.getElementById('timeline-list');
+      const countEl = document.getElementById('up-next-count');
+      list.innerHTML = '';
+
+      if (flattenedSteps.length === 0) {
+        countEl.textContent = '0 stappen';
+        return;
+      }
+
+      countEl.textContent = `${flattenedSteps.length} stappen totaal`;
+
+      flattenedSteps.forEach((step, idx) => {
+        const isCurrent = idx === currentStepIndex;
+        const isPast = idx < currentStepIndex;
+
+        const row = document.createElement('button');
+        row.onclick = () => {
+          currentStepIndex = idx;
+          remainingSec = step.durationSec;
+          renderWorkoutUI();
+        };
+
+        let borderClass = 'border-slate-800/80 bg-slate-950/60 hover:bg-slate-800/60';
+        if (isCurrent) {
+          borderClass = 'border-emerald-500/60 bg-emerald-500/10';
+        } else if (isPast) {
+          borderClass = 'border-slate-800/40 bg-slate-950/30 opacity-50';
+        }
+
+        row.className = `w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl border ${borderClass} transition`;
+
+        const amountLabel = (step.type === 'reps' && step.phase === 'WORK')
+          ? `${step.reps} reps`
+          : formatSeconds(step.durationSec);
+
+        let tagHtml = '';
+        if (step.phase === 'REST') {
+          tagHtml = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">RUST</span>`;
+        } else if (step.phase === 'SWITCH') {
+          tagHtml = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">WISSEL</span>`;
+        } else if (step.side) {
+          tagHtml = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">${step.side}</span>`;
+        }
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-5 text-center font-mono text-xs font-bold ${isCurrent ? 'text-emerald-400' : 'text-slate-500'}">${idx + 1}</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold truncate ${isCurrent ? 'text-white' : 'text-slate-200'}">${escapeHtml(step.name)}</span>
+                ${tagHtml}
+              </div>
+              <span class="text-[11px] text-slate-400">Set ${step.setNum}/${step.totalSets}</span>
+            </div>
+          </div>
+          <span class="font-mono text-xs font-bold shrink-0 ${isCurrent ? 'text-emerald-400' : 'text-slate-400'}">${amountLabel}</span>
+        `;
+
+        list.appendChild(row);
+      });
+    }
+
+    /* ==========================================================================
+       9. WORKOUT BUILDER & CRUD OPERATIES
+       ========================================================================== */
+    function renderWorkoutSelect() {
+      const sel = document.getElementById('workout-select');
+      sel.innerHTML = '';
+      workouts.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.name;
+        sel.appendChild(opt);
+      });
+      updateWorkoutSelectValue();
+    }
+
+    function updateWorkoutSelectValue() {
+      const sel = document.getElementById('workout-select');
+      if (sel && currentWorkoutId) {
+        sel.value = currentWorkoutId;
+      }
+    }
+
+    function selectWorkout(id) {
+      loadActiveWorkout(id);
+    }
+
+    function createNewWorkout() {
+      const newW = {
+        id: 'w_' + Date.now(),
+        name: 'Nieuwe Training',
+        spotifyUrl: '',
+        blocks: [
+          { id: 'b_' + Date.now(), name: 'Kettlebell Swing', icon: 'kettlebell', type: 'time', durationSec: 40, reps: 15, sets: 3, unilateral: false, switchSec: 5, restSec: 20 }
+        ]
+      };
+      workouts.push(newW);
+      saveWorkoutsToStorage();
+      renderWorkoutSelect();
+      loadActiveWorkout(newW.id);
+      switchTab('builder');
+      showToast('Nieuwe training aangemaakt!', 'success');
+    }
+
+    function duplicateCurrentWorkout() {
+      const curr = getCurrentWorkout();
+      if (!curr) return;
+      const copy = JSON.parse(JSON.stringify(curr));
+      copy.id = 'w_' + Date.now();
+      copy.name = curr.name + ' (kopie)';
+      workouts.push(copy);
+      saveWorkoutsToStorage();
+      renderWorkoutSelect();
+      loadActiveWorkout(copy.id);
+      showToast('Training gedupliceerd!', 'success');
+    }
+
+    function deleteCurrentWorkout() {
+      if (workouts.length <= 1) {
+        showToast('Je moet minimaal één training bewaren.', 'info');
+        return;
+      }
+      const curr = getCurrentWorkout();
+      openConfirm('Training verwijderen', `Weet je zeker dat je "${curr.name}" wilt verwijderen?`, () => {
+        workouts = workouts.filter(w => w.id !== curr.id);
+        saveWorkoutsToStorage();
+        renderWorkoutSelect();
+        loadActiveWorkout(workouts[0].id);
+        showToast('Training verwijderd.', 'info');
+      });
+    }
+
+    function updateWorkoutMeta() {
+      const curr = getCurrentWorkout();
+      if (!curr) return;
+      const nameInput = document.getElementById('builder-workout-name').value.trim();
+      const spotifyInput = document.getElementById('builder-spotify-url').value.trim();
+
+      curr.name = nameInput || 'Naamloze Training';
+      curr.spotifyUrl = spotifyInput;
+      saveWorkoutsToStorage();
+      renderWorkoutSelect();
+    }
+
+    function renderBuilderUI() {
+      const curr = getCurrentWorkout();
+      if (!curr) return;
+
+      document.getElementById('builder-workout-name').value = curr.name;
+      document.getElementById('builder-spotify-url').value = curr.spotifyUrl || '';
+
+      const container = document.getElementById('builder-blocks-list');
+      container.innerHTML = '';
+
+      if (curr.blocks.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl text-slate-400 text-sm">
+            Nog geen oefeningen in deze training. Klik op "+ Oefening toevoegen".
+          </div>
+        `;
+        return;
+      }
+
+      curr.blocks.forEach((b, idx) => {
+        const iconObj = ILLUSTRATIONS[b.icon] || ILLUSTRATIONS.general;
+        const measureText = b.type === 'reps'
+          ? `${b.reps} reps`
+          : formatSeconds(b.durationSec);
+        const sideText = b.unilateral
+          ? `2x eenzijdig (L→R, ${b.switchSec}s wissel)`
+          : 'Tweezijdig';
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3';
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-400 shrink-0">
+              ${iconObj.svg.replace('w-14 h-14', 'w-8 h-8')}
+            </div>
+            <div class="min-w-0">
+              <h4 class="text-sm font-bold text-white truncate">${escapeHtml(b.name)}</h4>
+              <p class="text-xs text-slate-300 font-medium mt-0.5">
+                <span class="text-emerald-400 font-mono font-bold">${b.sets}x</span> ${measureText} • ${sideText}
+              </p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Rust na set: ${b.restSec}s</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="moveBlock(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Omhoog"
+              class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <button onclick="moveBlock(${idx}, 1)" ${idx === curr.blocks.length - 1 ? 'disabled' : ''} title="Omlaag"
+              class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <button onclick="openBlockModal(${idx})" title="Bewerken"
+              class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button onclick="deleteBlock(${idx})" title="Verwijderen"
+              class="p-2 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-400 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function moveBlock(index, direction) {
+      const curr = getCurrentWorkout();
+      const newIndex = index + direction;
+      if (newIndex < 0 || newIndex >= curr.blocks.length) return;
+
+      const temp = curr.blocks[index];
+      curr.blocks[index] = curr.blocks[newIndex];
+      curr.blocks[newIndex] = temp;
+
+      saveWorkoutsToStorage();
+      loadActiveWorkout(curr.id);
+    }
+
+    function deleteBlock(index) {
+      const curr = getCurrentWorkout();
+      curr.blocks.splice(index, 1);
+      saveWorkoutsToStorage();
+      loadActiveWorkout(curr.id);
+      showToast('Oefening verwijderd.', 'info');
+    }
+
+    /* ==========================================================================
+       10. MODAL VOOR BLOK TOEVOEGEN / BEWERKEN
+       ========================================================================== */
+    function renderIconPicker() {
+      const grid = document.getElementById('icon-picker-grid');
+      grid.innerHTML = '';
+
+      Object.entries(ILLUSTRATIONS).forEach(([key, obj]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.iconKey = key;
+        btn.onclick = () => selectIconInModal(key);
+        btn.className = 'icon-choice-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-600 text-slate-400 transition';
+        btn.innerHTML = `
+          ${obj.svg.replace('w-14 h-14', 'w-7 h-7')}
+          <span class="text-[10px] font-semibold mt-1 truncate w-full text-center">${obj.label}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectIconInModal(key) {
+      selectedIconKey = key;
+      document.querySelectorAll('.icon-choice-btn').forEach(btn => {
+        if (btn.dataset.iconKey === key) {
+          btn.className = 'icon-choice-btn flex flex-col items-center justify-center p-2 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-emerald-400 transition';
+        } else {
+          btn.className = 'icon-choice-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-600 text-slate-400 transition';
+        }
+      });
+    }
+
+    function openBlockModal(editIndex = -1) {
+      const modal = document.getElementById('block-modal');
+      document.getElementById('edit-block-index').value = editIndex;
+
+      if (editIndex >= 0) {
+        const b = getCurrentWorkout().blocks[editIndex];
+        document.getElementById('block-modal-title').textContent = 'Oefening bewerken';
+        document.getElementById('block-name').value = b.name;
+        document.getElementById('block-type').value = b.type;
+        document.getElementById('block-sets').value = b.sets;
+        document.getElementById('block-min').value = Math.floor((b.durationSec || 0) / 60);
+        document.getElementById('block-sec').value = (b.durationSec || 0) % 60;
+        document.getElementById('block-reps').value = b.reps || 10;
+        document.getElementById('block-unilateral').value = b.unilateral ? 'true' : 'false';
+        document.getElementById('block-switch-sec').value = b.switchSec ?? 5;
+        document.getElementById('block-rest-sec').value = b.restSec ?? 30;
+        selectIconInModal(b.icon || 'general');
+      } else {
+        document.getElementById('block-modal-title').textContent = 'Nieuwe oefening';
+        document.getElementById('block-name').value = '';
+        document.getElementById('block-type').value = 'time';
+        document.getElementById('block-sets').value = 3;
+        document.getElementById('block-min').value = 0;
+        document.getElementById('block-sec').value = 45;
+        document.getElementById('block-reps').value = 10;
+        document.getElementById('block-unilateral').value = 'false';
+        document.getElementById('block-switch-sec').value = 5;
+        document.getElementById('block-rest-sec').value = 30;
+        selectIconInModal('kettlebell');
+      }
+
+      toggleBlockTypeFields();
+      toggleUnilateralField();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBlockModal() {
+      const modal = document.getElementById('block-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleBlockTypeFields() {
+      const type = document.getElementById('block-type').value;
+      if (type === 'time') {
+        document.getElementById('field-duration-group').classList.remove('hidden');
+        document.getElementById('field-reps-group').classList.add('hidden');
+      } else {
+        document.getElementById('field-duration-group').classList.add('hidden');
+        document.getElementById('field-reps-group').classList.remove('hidden');
+      }
+    }
+
+    function toggleUnilateralField() {
+      const isUni = document.getElementById('block-unilateral').value === 'true';
+      const group = document.getElementById('field-switch-group');
+      if (isUni) {
+        group.classList.remove('hidden');
+      } else {
+        group.classList.add('hidden');
+      }
+    }
+
+    function saveBlockFromModal() {
+      const name = document.getElementById('block-name').value.trim();
+      if (!name) {
+        showToast('Vul eerst een naam in voor de oefening.', 'error');
+        return;
+      }
+
+      const type = document.getElementById('block-type').value;
+      const sets = Math.max(1, parseInt(document.getElementById('block-sets').value) || 1);
+      const mins = Math.max(0, parseInt(document.getElementById('block-min').value) || 0);
+      const secs = Math.max(0, parseInt(document.getElementById('block-sec').value) || 0);
+      const durationSec = Math.max(5, (mins * 60) + secs);
+      const reps = Math.max(1, parseInt(document.getElementById('block-reps').value) || 10);
+      const unilateral = document.getElementById('block-unilateral').value === 'true';
+      const switchSec = Math.max(0, parseInt(document.getElementById('block-switch-sec').value) || 0);
+      const restSec = Math.max(0, parseInt(document.getElementById('block-rest-sec').value) || 0);
+
+      const newBlock = {
+        id: 'b_' + Date.now(),
+        name,
+        icon: selectedIconKey,
+        type,
+        durationSec,
+        reps,
+        sets,
+        unilateral,
+        switchSec,
+        restSec
+      };
+
+      const curr = getCurrentWorkout();
+      const editIdx = parseInt(document.getElementById('edit-block-index').value);
+
+      if (editIdx >= 0 && editIdx < curr.blocks.length) {
+        newBlock.id = curr.blocks[editIdx].id;
+        curr.blocks[editIdx] = newBlock;
+        showToast('Oefening bijgewerkt!', 'success');
+      } else {
+        curr.blocks.push(newBlock);
+        showToast('Oefening toegevoegd!', 'success');
+      }
+
+      saveWorkoutsToStorage();
+      closeBlockModal();
+      loadActiveWorkout(curr.id);
+    }
+
+    /* ==========================================================================
+       11. SLIMME TEKST-PARSER (WhatsApp / Facebook filmpjes)
+       ========================================================================== */
+    let parsedImportBlocks = [];
+
+    function fillExampleImport() {
+      document.getElementById('import-workout-title').value = 'Facebook KB & Core Routine';
+      document.getElementById('import-raw-text').value =
+`3x 12 kettlebell swings (45s rust)
+3x 8 bulgarian split squats per been (60 sec rust)
+3x 10 single-arm press per kant
+4x 40 sec side plank links/rechts (30s rust)
+10x 3 min fietsen (1 min rust)`;
+      parseImportPreview();
+    }
+
+    function guessIconFromName(name) {
+      const lower = name.toLowerCase();
+      if (lower.includes('kettlebell') || lower.includes('swing') || lower.includes('halo') || lower.includes('clean') || lower.includes('snatch')) return 'kettlebell';
+      if (lower.includes('split squat') || lower.includes('lunge') || lower.includes('uitval')) return 'lunge';
+      if (lower.includes('squat') || lower.includes('goblet')) return 'squat';
+      if (lower.includes('press') || lower.includes('push') || lower.includes('opdruk') || lower.includes('shoulder')) return 'press';
+      if (lower.includes('plank') || lower.includes('core') || lower.includes('bug') || lower.includes('crunch') || lower.includes('buik')) return 'plank';
+      if (lower.includes('row') || lower.includes('roei') || lower.includes('pull') || lower.includes('trek')) return 'pull';
+      if (lower.includes('fiets') || lower.includes('run') || lower.includes('loop') || lower.includes('sprint') || lower.includes('cardio') || lower.includes('bike')) return 'cardio';
+      if (lower.includes('stretch') || lower.includes('rek') || lower.includes('mobil') || lower.includes('yoga')) return 'stretch';
+      return 'general';
+    }
+
+    function parseImportPreview() {
+      const rawText = document.getElementById('import-raw-text').value;
+      const previewContainer = document.getElementById('import-preview-container');
+      const previewList = document.getElementById('import-preview-list');
+      const countSpan = document.getElementById('import-parsed-count');
+
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 2);
+      parsedImportBlocks = [];
+
+      lines.forEach((line, idx) => {
+        // Negeer pure URLs (zoals de facebook link zelf)
+        if (/^https?:\/\//i.test(line)) return;
+
+        let working = line.replace(/^[-•*\d.)]+\s*/, ''); // strip opsommingstekens
+
+        // 1. Zoek rusttijd tussen haakjes of achteraan (bijv. "60s rust", "1 min rust", "rust 45 sec")
+        let restSec = 30;
+        const restMatch = working.match(/(?:\(?\s*(\d+)\s*(sec|s|min|m)\s*rust\s*\)?|\(?\s*rust\s*(\d+)\s*(sec|s|min|m)\s*\)?)/i);
+        if (restMatch) {
+          const val = parseInt(restMatch[1] || restMatch[3]);
+          const unit = (restMatch[2] || restMatch[4]).toLowerCase();
+          restSec = unit.startsWith('m') ? val * 60 : val;
+          working = working.replace(restMatch[0], '').trim();
+        }
+
+        // 2. Detecteer zijdigheid ('per been', 'per kant', 'per arm', 'links/rechts', 'eenzijdig')
+        let unilateral = false;
+        const uniRegex = /\b(per\s*(been|kant|arm|zijde)|links\s*\/?\s*rechts|eenzijdig|unilateraal|single[\s-]*arm|single[\s-]*leg)\b/i;
+        if (uniRegex.test(working)) {
+          unilateral = true;
+          // Haal 'per been / per kant' netjes weg uit de naam, maar behoud 'Single-Arm' als dat vooraan staat
+          working = working.replace(/\b(per\s*(been|kant|arm|zijde)|links\s*\/?\s*rechts|eenzijdig)\b/gi, '').trim();
+        }
+
+        // 3. Zoek sets x tijd (bijv. "10x 3 min" of "4x 45 sec")
+        let sets = 3;
+        let type = 'reps';
+        let durationSec = 40;
+        let reps = 10;
+
+        const setsTimeMatch = working.match(/^(\d+)\s*[xX×]\s*(\d+)\s*(min|minuten|m|sec|seconden|s)\b/i);
+        const setsRepsMatch = working.match(/^(\d+)\s*[xX×]\s*(\d+)\b/i);
+        const onlyTimeMatch = working.match(/^(\d+)\s*(min|minuten|m|sec|seconden|s)\b/i);
+
+        if (setsTimeMatch) {
+          sets = parseInt(setsTimeMatch[1]);
+          const val = parseInt(setsTimeMatch[2]);
+          const unit = setsTimeMatch[3].toLowerCase();
+          type = 'time';
+          durationSec = unit.startsWith('m') ? val * 60 : val;
+          working = working.replace(setsTimeMatch[0], '').trim();
+        } else if (setsRepsMatch) {
+          sets = parseInt(setsRepsMatch[1]);
+          reps = parseInt(setsRepsMatch[2]);
+          type = 'reps';
+          working = working.replace(setsRepsMatch[0], '').trim();
+        } else if (onlyTimeMatch) {
+          sets = 1;
+          const val = parseInt(onlyTimeMatch[1]);
+          const unit = onlyTimeMatch[2].toLowerCase();
+          type = 'time';
+          durationSec = unit.startsWith('m') ? val * 60 : val;
+          working = working.replace(onlyTimeMatch[0], '').trim();
+        }
+
+        // Maak oefeningnaam netjes met hoofdletter
+        let cleanName = working.replace(/[()]/g, '').trim();
+        if (!cleanName) cleanName = `Oefening ${idx + 1}`;
+        cleanName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+
+        parsedImportBlocks.push({
+          id: 'imp_' + Date.now() + '_' + idx,
+          name: cleanName,
+          icon: guessIconFromName(cleanName),
+          type,
+          durationSec,
+          reps,
+          sets,
+          unilateral,
+          switchSec: unilateral ? 5 : 0,
+          restSec
+        });
+      });
+
+      if (parsedImportBlocks.length === 0) {
+        previewContainer.classList.add('hidden');
+        return;
+      }
+
+      previewContainer.classList.remove('hidden');
+      countSpan.textContent = parsedImportBlocks.length;
+      previewList.innerHTML = '';
+
+      parsedImportBlocks.forEach(b => {
+        const iconObj = ILLUSTRATIONS[b.icon] || ILLUSTRATIONS.general;
+        const measure = b.type === 'time' ? formatSeconds(b.durationSec) : `${b.reps} reps`;
+        const uniTag = b.unilateral
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">2x Eenzijdig (L→R)</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">Tweezijdig</span>`;
+
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-2.5 bg-slate-950 border border-slate-800 rounded-xl p-2.5';
+        div.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-emerald-400 shrink-0">
+              ${iconObj.svg.replace('w-14 h-14', 'w-6 h-6')}
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-white truncate">${escapeHtml(b.name)}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span class="text-[11px] font-mono text-emerald-400 font-bold">${b.sets}x ${measure}</span>
+                ${uniTag}
+                <span class="text-[11px] text-slate-500">• ${b.restSec}s rust</span>
+              </div>
+            </div>
+          </div>
+        `;
+        previewList.appendChild(div);
+      });
+    }
+
+    function saveImportedWorkout() {
+      if (parsedImportBlocks.length === 0) {
+        showToast('Geen geldige oefeningen gevonden om op te slaan.', 'error');
+        return;
+      }
+
+      const title = document.getElementById('import-workout-title').value.trim() || 'Geïmporteerde Training';
+      const newW = {
+        id: 'w_' + Date.now(),
+        name: title,
+        spotifyUrl: '',
+        blocks: JSON.parse(JSON.stringify(parsedImportBlocks))
+      };
+
+      workouts.push(newW);
+      saveWorkoutsToStorage();
+      renderWorkoutSelect();
+      loadActiveWorkout(newW.id);
+      switchTab('workout');
+      showToast(`"${title}" opgeslagen en geladen!`, 'success');
+    }
+
+    /* ==========================================================================
+       12. JSON BACK-UP EXPORT / IMPORT
+       ========================================================================== */
+    function exportWorkoutsJSON() {
+      const jsonStr = JSON.stringify(workouts, null, 2);
+      const tempArea = document.createElement('textarea');
+      tempArea.value = jsonStr;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Alle trainingen gekopieerd naar klembord (JSON)!', 'success');
+      } catch (e) {
+        showToast('Kopiëren mislukt.', 'error');
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    function toggleJsonImportBox() {
+      const box = document.getElementById('json-import-box');
+      box.classList.toggle('hidden');
+    }
+
+    function importWorkoutsJSON() {
+      const raw = document.getElementById('json-import-textarea').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length === 0 || !parsed[0].blocks) {
+          throw new Error('Ongeldig formaat');
+        }
+        workouts = parsed;
+        saveWorkoutsToStorage();
+        renderWorkoutSelect();
+        loadActiveWorkout(workouts[0].id);
+        document.getElementById('json-import-box').classList.add('hidden');
+        document.getElementById('json-import-textarea').value = '';
+        showToast('Back-up succesvol ingeladen!', 'success');
+      } catch (e) {
+        showToast('Ongeldige JSON tekst. Controleer je plakwerk.', 'error');
+      }
+    }
+
+    function resetToDefaultWorkouts() {
+      openConfirm('Standaard trainingen herstellen', 'Hiermee worden de 3 standaard trainingen teruggezet (je eigen trainingen worden overschreven). Doorgaan?', () => {
+        workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+        saveWorkoutsToStorage();
+        renderWorkoutSelect();
+        loadActiveWorkout(workouts[0].id);
+        showToast('Standaard trainingen hersteld.', 'success');
+      });
+    }
+
+    /* ==========================================================================
+       13. NAVIGATIE, AUDIO TOGGLES & HULPFUNCTIES
+       ========================================================================== */
+    function switchTab(tabName) {
+      const tabs = ['workout', 'builder', 'import'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          nav.className = 'flex flex-col items-center justify-center gap-1 text-emerald-400 font-bold text-xs transition';
+        } else {
+          sec.classList.add('hidden');
+          nav.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 font-semibold text-xs transition';
+        }
+      });
+
+      if (tabName === 'builder') {
+        renderBuilderUI();
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const onIcon = document.getElementById('icon-sound-on');
+      const offIcon = document.getElementById('icon-sound-off');
+      if (soundEnabled) {
+        onIcon.classList.remove('hidden');
+        offIcon.classList.add('hidden');
+        playBeep(880, 0.1);
+        showToast('Geluidssignalen aan', 'info');
+      } else {
+        onIcon.classList.add('hidden');
+        offIcon.classList.remove('hidden');
+        showToast('Geluidssignalen gedempt', 'info');
+      }
+    }
+
+    function toggleSpeech() {
+      speechEnabled = !speechEnabled;
+      const btn = document.getElementById('btn-toggle-speech');
+      if (speechEnabled) {
+        btn.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-emerald-400 transition flex items-center gap-1 text-xs font-semibold';
+        showToast('Spraakaankondigingen aan', 'info');
+      } else {
+        btn.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-500 transition flex items-center gap-1 text-xs font-semibold';
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        showToast('Spraakaankondigingen uit', 'info');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      let colors = 'bg-slate-800 border-slate-700 text-white';
+      if (type === 'success') colors = 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200';
+      if (type === 'error') colors = 'bg-rose-950/95 border-rose-500/50 text-rose-200';
+
+      toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold text-center backdrop-blur-md transition-all duration-300 ${colors}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+
+      const okBtn = document.getElementById('confirm-ok');
+      const cancelBtn = document.getElementById('confirm-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+      cancelBtn.onclick = cleanup;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
