@@ -249,7 +249,7 @@
         <div class="toggle-row">
           <div>
             <strong>Handsfree Auto-Modus</strong>
-            <div style="font-size:0.78rem; color:var(--muted);">Loopt volledig automatisch op tijd & spraak (nooit scherm tikken)</div>
+            <div style="font-size:0.78rem; color:var(--muted);">2s oefenwissel • 5s gewichtswissel • nooit scherm tikken</div>
           </div>
           <input type="checkbox" id="handsfreeToggle" checked />
         </div>
@@ -297,7 +297,7 @@
   <section id="tab-builder" class="tab-content">
     <div class="card">
       <h2>Nieuwe training samenstellen</h2>
-      <p class="sub">Stel per onderdeel de herhalingen én de richttijd (in seconden) in, zodat de training volledig handsfree doorloopt.</p>
+      <p class="sub">Zet het gewicht (bijv. 10 kg of 24 kg) in de oefeningnaam zodat de timer bij een gewichtswisseling automatisch 5 sec wisseltijd pakt (en 2 sec bij gewone oefeningen).</p>
 
       <label>Naam van de training</label>
       <input type="text" id="newWorkoutName" placeholder="Bijv. Kettlebell & Core Thuis" />
@@ -308,8 +308,8 @@
 
     <div class="card">
       <h2>Onderdeel toevoegen</h2>
-      <label>Oefening naam</label>
-      <input type="text" id="exName" placeholder="Bijv. Clean + Press Rechts (10 kg)" />
+      <label>Oefening naam (incl. gewicht indien van toepassing)</label>
+      <input type="text" id="exName" placeholder="Bijv. Goblet Squats (24 kg)" />
 
       <div class="grid-2">
         <div>
@@ -355,7 +355,7 @@
         </div>
         <div>
           <label>Wisseltijd L/R (sec)</label>
-          <input type="number" id="exSwitch" value="0" min="0" max="60" />
+          <input type="number" id="exSwitch" value="2" min="0" max="60" />
         </div>
       </div>
 
@@ -373,7 +373,7 @@
   <section id="tab-import" class="tab-content">
     <div class="card">
       <h2>Importeer uit WhatsApp / Facebook</h2>
-      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post. Elke oefening krijgt automatisch een geschatte richttijd voor handsfree gebruik.</p>
+      <p class="sub">Plak hier de tekst of oefeningenlijst uit een WhatsApp-bericht of Facebook-post. Gewichten in kg worden automatisch herkend voor 5 sec gewichtswisseling.</p>
 
       <label>Naam voor deze training</label>
       <input type="text" id="importTitle" placeholder="Bijv. Kettlebell 10x 3 min" />
@@ -394,6 +394,8 @@
 
 <script>
   const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/0ObZTdaLgRYv8p8skd8VAN?si=f1a4dcf57bd54172';
+  const EXERCISE_SWITCH_SEC = 2;
+  const WEIGHT_SWITCH_SEC = 5;
 
   const ICONS = {
     kettlebell: `<svg viewBox="0 0 64 64"><path d="M24 22v-5a8 8 0 0 1 16 0v5"/><circle cx="32" cy="38" r="15"/><path d="M26 38h12"/></svg>`,
@@ -408,22 +410,22 @@
   // Exacte setopbouw:
   // 10 swings 16 kg -> 5 clean + press rechts (10 kg) -> 5 clean + press links (10 kg)
   // -> 10 halo's (10 kg) -> 5 squats rechts (10 kg) -> 5 squats links (10 kg)
-  // -> 10 pull overs (10 kg) -> 5 goblet squats 24 kg -> 60s rust (2:00 set + 1:00 rust = 3:00, 10x = 30 min)
+  // -> 10 pull overs (10 kg) -> 5 goblet squats 24 kg -> 60s rust (10x in 30 min)
   const DEFAULT_WORKOUTS = [
     {
       id: 'w_10x3m_exact',
       name: 'Kettlebell Set (10x in 30 min)',
-      desc: 'Per set (2:00 actief + 60s rust = 3 min): 10 swings 16 kg, 5 clean+press R/L 10 kg, 10 halo\'s 10 kg, 5 squats R/L 10 kg, 10 pull-overs 10 kg, 5 goblet squats 24 kg.',
+      desc: '2s oefenwissel • 5s gewichtswisseling • 60s rust per set (10x in 30 min).',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
-        { name: 'Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, reps: 10, duration: 20, rest: 0, switchSec: 0 },
-        { name: 'Clean + Press Rechts (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: 0 },
-        { name: 'Clean + Press Links (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: 0 },
-        { name: 'Halo\'s (10 kg)', icon: 'stretch', sideMode: 'bilateral', sets: 10, reps: 10, duration: 20, rest: 0, switchSec: 0 },
-        { name: 'Squats Rechts (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: 0 },
-        { name: 'Squats Links (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: 0 },
-        { name: 'Pull-overs (10 kg)', icon: 'pullover', sideMode: 'bilateral', sets: 10, reps: 10, duration: 18, rest: 0, switchSec: 0 },
-        { name: 'Goblet Squats (24 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 14, rest: 60, switchSec: 0 }
+        { name: 'Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, reps: 10, duration: 20, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Clean + Press Rechts (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Clean + Press Links (10 kg)', icon: 'press', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Halo\'s (10 kg)', icon: 'stretch', sideMode: 'bilateral', sets: 10, reps: 10, duration: 20, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Squats Rechts (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Squats Links (10 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 12, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Pull-overs (10 kg)', icon: 'pullover', sideMode: 'bilateral', sets: 10, reps: 10, duration: 18, rest: 0, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Goblet Squats (24 kg)', icon: 'squat', sideMode: 'bilateral', sets: 10, reps: 5, duration: 14, rest: 60, switchSec: EXERCISE_SWITCH_SEC }
       ]
     },
     {
@@ -432,9 +434,9 @@
       desc: 'Bloktraining met 10 herhalingen van 3 minuten.',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
-        { name: 'Warming-up', icon: 'bike', sideMode: 'bilateral', sets: 1, reps: 0, duration: 300, rest: 30, switchSec: 0 },
-        { name: 'Tempoblok (3 min)', icon: 'bike', sideMode: 'bilateral', sets: 10, reps: 0, duration: 180, rest: 60, switchSec: 0 },
-        { name: 'Cooling-down', icon: 'stretch', sideMode: 'bilateral', sets: 1, reps: 0, duration: 300, rest: 0, switchSec: 0 }
+        { name: 'Warming-up', icon: 'bike', sideMode: 'bilateral', sets: 1, reps: 0, duration: 300, rest: 30, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Tempoblok (3 min)', icon: 'bike', sideMode: 'bilateral', sets: 10, reps: 0, duration: 180, rest: 60, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Cooling-down', icon: 'stretch', sideMode: 'bilateral', sets: 1, reps: 0, duration: 300, rest: 0, switchSec: EXERCISE_SWITCH_SEC }
       ]
     },
     {
@@ -443,12 +445,18 @@
       desc: 'Rustige mobiliteit voor heupen, borstkas en wervelkolom.',
       spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
-        { name: 'Cat-Cow', icon: 'stretch', sideMode: 'bilateral', sets: 2, reps: 0, duration: 45, rest: 15, switchSec: 0 },
-        { name: 'T-Spine Rotations', icon: 'stretch', sideMode: 'unilateral', sets: 2, reps: 0, duration: 40, rest: 15, switchSec: 5 },
-        { name: 'Glute Bridge Hold', icon: 'core', sideMode: 'bilateral', sets: 3, reps: 0, duration: 30, rest: 20, switchSec: 0 }
+        { name: 'Cat-Cow', icon: 'stretch', sideMode: 'bilateral', sets: 2, reps: 0, duration: 45, rest: 15, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'T-Spine Rotations', icon: 'stretch', sideMode: 'unilateral', sets: 2, reps: 0, duration: 40, rest: 15, switchSec: EXERCISE_SWITCH_SEC },
+        { name: 'Glute Bridge Hold', icon: 'core', sideMode: 'bilateral', sets: 3, reps: 0, duration: 30, rest: 20, switchSec: EXERCISE_SWITCH_SEC }
       ]
     }
   ];
+
+  function extractWeightKg(text) {
+    if (!text) return null;
+    const match = String(text).match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+    return match ? parseFloat(match[1].replace(',', '.')) : null;
+  }
 
   function normalizeWorkouts(list) {
     return list.map(w => ({
@@ -456,7 +464,8 @@
       blocks: (w.blocks || []).map(b => ({
         ...b,
         reps: b.reps !== undefined ? b.reps : (b.mode === 'reps' ? b.value : 0),
-        duration: b.duration !== undefined ? b.duration : (b.mode === 'time' ? b.value : Math.max(10, (b.value || 10) * 2))
+        duration: b.duration !== undefined ? b.duration : (b.mode === 'time' ? b.value : Math.max(10, (b.value || 10) * 2)),
+        switchSec: b.switchSec !== undefined ? b.switchSec : EXERCISE_SWITCH_SEC
       }))
     }));
   }
@@ -519,18 +528,31 @@
     document.getElementById('spotifyInput').value = w.spotify || DEFAULT_SPOTIFY_URL;
 
     const preview = document.getElementById('exercisePreviewList');
-    preview.innerHTML = w.blocks.map(b => {
+    preview.innerHTML = w.blocks.map((b, idx) => {
       const repPart = b.reps > 0 ? `${b.reps} reps` : '';
       const timePart = `${b.duration}s`;
       const label = repPart ? `${repPart} (${timePart})` : formatTime(b.duration);
       const side = b.sideMode === 'unilateral' ? ' • 2x eenzijdig (L+R)' : '';
       const restInfo = b.rest > 0 ? ` • ${b.rest}s rust` : '';
+
+      const nextBlock = w.blocks[idx + 1];
+      let transInfo = '';
+      if (nextBlock) {
+        const w1 = extractWeightKg(b.name);
+        const w2 = extractWeightKg(nextBlock.name);
+        if (w1 !== null && w2 !== null && w1 !== w2) {
+          transInfo = ` • ${WEIGHT_SWITCH_SEC}s gewichtswissel (${w1}→${w2}kg)`;
+        } else {
+          transInfo = ` • ${EXERCISE_SWITCH_SEC}s wissel`;
+        }
+      }
+
       return `
         <div class="step-row">
           ${ICONS[b.icon] || ICONS.kettlebell}
           <div>
             <strong>${b.name}</strong>
-            <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${label}${side}${restInfo}</div>
+            <div style="color:var(--muted); font-size:0.8rem;">${b.sets}x ${label}${side}${transInfo}${restInfo}</div>
           </div>
         </div>
       `;
@@ -570,7 +592,7 @@
       reps: parseInt(document.getElementById('exReps').value, 10) || 0,
       duration: parseInt(document.getElementById('exDuration').value, 10) || 15,
       rest: parseInt(document.getElementById('exRest').value, 10) || 0,
-      switchSec: parseInt(document.getElementById('exSwitch').value, 10) || 0
+      switchSec: parseInt(document.getElementById('exSwitch').value, 10) || EXERCISE_SWITCH_SEC
     });
     document.getElementById('exName').value = '';
     renderBuilderList();
@@ -664,7 +686,7 @@
         reps,
         duration,
         rest: 0,
-        switchSec: isUni ? 5 : 0
+        switchSec: EXERCISE_SWITCH_SEC
       });
     });
 
@@ -715,7 +737,7 @@
     }
   });
 
-  function beep(freq = 880, duration = 0.15) {
+  function beep(freq = 880, duration = 0.14) {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = audioCtx.createOscillator();
@@ -739,32 +761,94 @@
     }
   }
 
+  function pushWorkStep(steps, block, sideLabel, setNum, maxSets) {
+    steps.push({
+      phase: 'work',
+      name: block.name,
+      icon: block.icon,
+      side: sideLabel,
+      reps: block.reps || 0,
+      duration: block.duration || 15,
+      weightKg: extractWeightKg(block.name),
+      progress: `Set ${setNum}/${maxSets}`,
+      silentCue: false
+    });
+  }
+
+  function pushTransitionIfNeeded(steps, currentStep, nextStep, fallbackSwitchSec) {
+    if (!currentStep || !nextStep) return;
+    // Geen extra 2s/5s tussenstap net voor een rustblok; bij rust start de rust direct
+    if (nextStep.phase === 'rest') return;
+
+    const w1 = currentStep.weightKg;
+    const w2 = nextStep.weightKg;
+    const isWeightChange = (w1 !== null && w2 !== null && w1 !== w2);
+
+    if (isWeightChange) {
+      steps.push({
+        phase: 'switch',
+        name: `Gewicht wisselen (${w1} → ${w2} kg)`,
+        icon: nextStep.icon,
+        side: `Straks: ${nextStep.name}`,
+        reps: 0,
+        duration: WEIGHT_SWITCH_SEC,
+        weightKg: w2,
+        progress: currentStep.progress,
+        silentCue: false
+      });
+    } else {
+      const dur = (fallbackSwitchSec !== undefined && fallbackSwitchSec !== null) ? fallbackSwitchSec : EXERCISE_SWITCH_SEC;
+      if (dur > 0) {
+        steps.push({
+          phase: 'switch',
+          name: 'Wissel',
+          icon: nextStep.icon,
+          side: nextStep.side ? `${nextStep.name} (${nextStep.side})` : nextStep.name,
+          reps: 0,
+          duration: dur,
+          weightKg: w2,
+          progress: currentStep.progress,
+          silentCue: dur <= 2
+        });
+      }
+    }
+  }
+
   function buildTimeline(workout) {
-    const steps = [];
+    const rawSteps = [];
     const maxSets = Math.max(1, ...workout.blocks.map(b => b.sets || 1));
 
     for (let s = 1; s <= maxSets; s++) {
       workout.blocks.forEach((b) => {
         if (s > (b.sets || 1)) return;
-        const dur = b.duration || 15;
-        const reps = b.reps || 0;
-
         if (b.sideMode === 'unilateral') {
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', reps, duration: dur, progress: `Set ${s}/${maxSets}` });
-          if (b.switchSec > 0) {
-            steps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Maak klaar voor RECHTS', reps: 0, duration: b.switchSec, progress: `Set ${s}/${maxSets}` });
-          }
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', reps, duration: dur, progress: `Set ${s}/${maxSets}` });
+          const leftStep = { phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false };
+          const rightStep = { phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false };
+          rawSteps.push(leftStep);
+          rawSteps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Naar RECHTS', reps: 0, duration: b.switchSec || EXERCISE_SWITCH_SEC, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: (b.switchSec || EXERCISE_SWITCH_SEC) <= 2 });
+          rawSteps.push(rightStep);
         } else {
-          steps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', reps, duration: dur, progress: `Set ${s}/${maxSets}` });
+          rawSteps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false });
         }
 
         if (b.rest > 0 && s < maxSets) {
-          steps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', reps: 0, duration: b.rest, progress: `Rust na set ${s}/${maxSets}` });
+          rawSteps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', reps: 0, duration: b.rest, weightKg: null, progress: `Rust na set ${s}/${maxSets}`, silentCue: false });
         }
       });
     }
-    return steps;
+
+    // Voeg 2s wissel tussen werkstappen en 5s bij gewichtswisseling toe
+    const finalSteps = [];
+    for (let i = 0; i < rawSteps.length; i++) {
+      const curr = rawSteps[i];
+      const next = rawSteps[i + 1];
+      finalSteps.push(curr);
+
+      if (curr.phase === 'work' && next && next.phase === 'work') {
+        pushTransitionIfNeeded(finalSteps, curr, next, EXERCISE_SWITCH_SEC);
+      }
+    }
+    return finalSteps;
   }
 
   function getRemainingTotalSec(currentIdx, currentRem) {
@@ -821,9 +905,13 @@
     const nextReps = next && next.reps > 0 ? `${next.reps}x ` : '';
     document.getElementById('upNextText').textContent = next ? `${nextReps}${next.name}${next.side ? ' (' + next.side + ')' : ''}` : 'Einde training';
 
-    beep(step.phase === 'work' ? 880 : 520, 0.16);
-    const spokenReps = step.reps > 0 ? `${step.reps} ` : '';
-    speak(`${spokenReps}${step.name}${step.side ? ', ' + step.side : ''}`);
+    if (!step.silentCue) {
+      beep(step.phase === 'work' ? 880 : step.phase === 'switch' ? 740 : 520, 0.14);
+      const spokenReps = step.reps > 0 ? `${step.reps} ` : '';
+      speak(`${spokenReps}${step.name}${step.side ? ', ' + step.side : ''}`);
+    } else {
+      beep(740, 0.08);
+    }
 
     if (isHandsfree || step.reps === 0) {
       remainingSec = step.duration;
@@ -835,7 +923,7 @@
         remainingSec--;
         document.getElementById('clockDisplay').textContent = formatTime(Math.max(0, remainingSec));
         document.getElementById('totalRemainingText').textContent = `Resterend totaal: ${formatTime(getRemainingTotalSec(idx, Math.max(0, remainingSec)))}`;
-        if (remainingSec <= 3 && remainingSec > 0 && step.phase !== 'work') beep(660, 0.1);
+        if (remainingSec <= 3 && remainingSec > 0 && step.phase !== 'work') beep(660, 0.09);
         if (remainingSec <= 0) {
           loadStep(stepIndex + 1);
         }
