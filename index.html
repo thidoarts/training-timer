@@ -251,7 +251,10 @@
           <button class="btn-secondary" id="pauseBtn" onclick="togglePause()">⏸ Pauze</button>
           <button class="btn-primary" id="nextBtn" onclick="nextStep()">⏭ Volgende</button>
         </div>
-        <button class="btn-danger" style="width:100%;" onclick="stopWorkout()">⏹ Stop Training</button>
+        <div class="grid-2">
+          <button class="btn-spotify" style="margin-top:0;" onclick="openActiveSpotify()">🎵 Open Playlist</button>
+          <button class="btn-danger" style="width:100%;" onclick="stopWorkout()">⏹ Stop Training</button>
+        </div>
       </div>
 
       <div class="up-next">
@@ -364,6 +367,8 @@
 </nav>
 
 <script>
+  const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/0ObZTdaLgRYv8p8skd8VAN?si=f1a4dcf57bd54172';
+
   // --- 1. SVG ILLUSTRATIES ---
   const ICONS = {
     kettlebell: `<svg viewBox="0 0 64 64"><path d="M24 22v-5a8 8 0 0 1 16 0v5"/><circle cx="32" cy="38" r="15"/><path d="M26 38h12"/></svg>`,
@@ -381,7 +386,7 @@
       id: 'w_std_kb',
       name: 'Standaard Kettlebell & Pull-over',
       desc: '10 swings (16 kg), 5 presses (10 kg), halo\'s, single-arm squats, 10 pull-overs en 5 goblet squats (24 kg).',
-      spotify: '',
+      spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
         { name: 'Kettlebell Swings (16 kg)', icon: 'kettlebell', sideMode: 'bilateral', sets: 10, mode: 'reps', value: 10, rest: 60, switchSec: 0 },
         { name: 'Overhead Press (10 kg)', icon: 'press', sideMode: 'unilateral', sets: 10, mode: 'reps', value: 5, rest: 0, switchSec: 4 },
@@ -395,7 +400,7 @@
       id: 'w_interval_3m',
       name: 'Interval & Conditie (10x 3 min)',
       desc: 'Bloktraining met 10 herhalingen van 3 minuten werk en rust.',
-      spotify: '',
+      spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
         { name: 'Warming-up', icon: 'bike', sideMode: 'bilateral', sets: 1, mode: 'time', value: 300, rest: 30, switchSec: 0 },
         { name: 'Tempoblok (3 min)', icon: 'bike', sideMode: 'bilateral', sets: 10, mode: 'time', value: 180, rest: 60, switchSec: 0 },
@@ -406,7 +411,7 @@
       id: 'w_mobility_15',
       name: 'Mobiliteit & Herstel (15 min)',
       desc: 'Rustige mobiliteit voor heupen, borstkas en wervelkolom.',
-      spotify: '',
+      spotify: DEFAULT_SPOTIFY_URL,
       blocks: [
         { name: 'Cat-Cow', icon: 'stretch', sideMode: 'bilateral', sets: 2, mode: 'time', value: 45, rest: 15, switchSec: 0 },
         { name: 'T-Spine Rotations', icon: 'stretch', sideMode: 'unilateral', sets: 2, mode: 'time', value: 40, rest: 15, switchSec: 5 },
@@ -463,7 +468,7 @@
     card.style.display = 'block';
     document.getElementById('detailTitle').textContent = w.name;
     document.getElementById('detailDesc').textContent = w.desc || 'Aangepaste training';
-    document.getElementById('spotifyInput').value = w.spotify || '';
+    document.getElementById('spotifyInput').value = w.spotify || DEFAULT_SPOTIFY_URL;
 
     const preview = document.getElementById('exercisePreviewList');
     preview.innerHTML = w.blocks.map(b => {
@@ -487,6 +492,12 @@
       w.spotify = document.getElementById('spotifyInput').value.trim();
       saveWorkouts();
     }
+  }
+
+  function openActiveSpotify() {
+    const w = workouts.find(item => item.id === selectedWorkoutId);
+    const url = (w && w.spotify) ? w.spotify : DEFAULT_SPOTIFY_URL;
+    window.open(url, '_blank');
   }
 
   function deleteCurrentWorkout() {
@@ -543,7 +554,7 @@
       id: 'w_' + Date.now(),
       name,
       desc: 'Zelf samengestelde training',
-      spotify: document.getElementById('newWorkoutSpotify').value.trim(),
+      spotify: document.getElementById('newWorkoutSpotify').value.trim() || DEFAULT_SPOTIFY_URL,
       blocks: [...builderBlocks]
     };
     workouts.unshift(newW);
@@ -630,7 +641,7 @@
       id: 'imp_' + Date.now(),
       name: title,
       desc: 'Geïmporteerd vanuit tekstbericht',
-      spotify: '',
+      spotify: DEFAULT_SPOTIFY_URL,
       blocks: parsedBlocks
     };
     workouts.unshift(imported);
@@ -723,7 +734,7 @@
     if (!w) return;
 
     if (openSpotify) {
-      const url = w.spotify || 'https://open.spotify.com/';
+      const url = w.spotify || DEFAULT_SPOTIFY_URL;
       window.open(url, '_blank');
     }
 
