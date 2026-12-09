@@ -407,10 +407,6 @@
     stretch: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="5"/><path d="M14 26c8-6 28-6 36 0M32 20v20M22 54l10-14 10 14"/></svg>`
   };
 
-  // Exacte setopbouw:
-  // 10 swings 16 kg -> 5 clean + press rechts (10 kg) -> 5 clean + press links (10 kg)
-  // -> 10 halo's (10 kg) -> 5 squats rechts (10 kg) -> 5 squats links (10 kg)
-  // -> 10 pull overs (10 kg) -> 5 goblet squats 24 kg -> 60s rust (10x in 30 min)
   const DEFAULT_WORKOUTS = [
     {
       id: 'w_10x3m_exact',
@@ -751,33 +747,8 @@
     } catch (e) {}
   }
 
-  function speak(text) {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'nl-NL';
-      u.rate = 1.08;
-      window.speechSynthesis.speak(u);
-    }
-  }
-
-  function pushWorkStep(steps, block, sideLabel, setNum, maxSets) {
-    steps.push({
-      phase: 'work',
-      name: block.name,
-      icon: block.icon,
-      side: sideLabel,
-      reps: block.reps || 0,
-      duration: block.duration || 15,
-      weightKg: extractWeightKg(block.name),
-      progress: `Set ${setNum}/${maxSets}`,
-      silentCue: false
-    });
-  }
-
   function pushTransitionIfNeeded(steps, currentStep, nextStep, fallbackSwitchSec) {
     if (!currentStep || !nextStep) return;
-    // Geen extra 2s/5s tussenstap net voor een rustblok; bij rust start de rust direct
     if (nextStep.phase === 'rest') return;
 
     const w1 = currentStep.weightKg;
@@ -793,8 +764,7 @@
         reps: 0,
         duration: WEIGHT_SWITCH_SEC,
         weightKg: w2,
-        progress: currentStep.progress,
-        silentCue: false
+        progress: currentStep.progress
       });
     } else {
       const dur = (fallbackSwitchSec !== undefined && fallbackSwitchSec !== null) ? fallbackSwitchSec : EXERCISE_SWITCH_SEC;
@@ -807,8 +777,7 @@
           reps: 0,
           duration: dur,
           weightKg: w2,
-          progress: currentStep.progress,
-          silentCue: dur <= 2
+          progress: currentStep.progress
         });
       }
     }
@@ -822,22 +791,19 @@
       workout.blocks.forEach((b) => {
         if (s > (b.sets || 1)) return;
         if (b.sideMode === 'unilateral') {
-          const leftStep = { phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false };
-          const rightStep = { phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false };
-          rawSteps.push(leftStep);
-          rawSteps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Naar RECHTS', reps: 0, duration: b.switchSec || EXERCISE_SWITCH_SEC, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: (b.switchSec || EXERCISE_SWITCH_SEC) <= 2 });
-          rawSteps.push(rightStep);
+          rawSteps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'LINKS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}` });
+          rawSteps.push({ phase: 'switch', name: 'Wissel van kant', icon: b.icon, side: 'Naar RECHTS', reps: 0, duration: b.switchSec || EXERCISE_SWITCH_SEC, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}` });
+          rawSteps.push({ phase: 'work', name: b.name, icon: b.icon, side: 'RECHTS', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}` });
         } else {
-          rawSteps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}`, silentCue: false });
+          rawSteps.push({ phase: 'work', name: b.name, icon: b.icon, side: '', reps: b.reps || 0, duration: b.duration || 15, weightKg: extractWeightKg(b.name), progress: `Set ${s}/${maxSets}` });
         }
 
         if (b.rest > 0 && s < maxSets) {
-          rawSteps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', reps: 0, duration: b.rest, weightKg: null, progress: `Rust na set ${s}/${maxSets}`, silentCue: false });
+          rawSteps.push({ phase: 'rest', name: 'Rust', icon: 'stretch', side: '', reps: 0, duration: b.rest, weightKg: null, progress: `Rust na set ${s}/${maxSets}` });
         }
       });
     }
 
-    // Voeg 2s wissel tussen werkstappen en 5s bij gewichtswisseling toe
     const finalSteps = [];
     for (let i = 0; i < rawSteps.length; i++) {
       const curr = rawSteps[i];
@@ -881,7 +847,6 @@
     clearInterval(timerInterval);
     if (idx >= timeline.length) {
       beep(1046, 0.4);
-      speak('Training voltooid! Goed gewerkt.');
       alert('🎉 Training voltooid!');
       stopWorkout();
       return;
@@ -905,13 +870,7 @@
     const nextReps = next && next.reps > 0 ? `${next.reps}x ` : '';
     document.getElementById('upNextText').textContent = next ? `${nextReps}${next.name}${next.side ? ' (' + next.side + ')' : ''}` : 'Einde training';
 
-    if (!step.silentCue) {
-      beep(step.phase === 'work' ? 880 : step.phase === 'switch' ? 740 : 520, 0.14);
-      const spokenReps = step.reps > 0 ? `${step.reps} ` : '';
-      speak(`${spokenReps}${step.name}${step.side ? ', ' + step.side : ''}`);
-    } else {
-      beep(740, 0.08);
-    }
+    beep(step.phase === 'work' ? 880 : step.phase === 'switch' ? 740 : 520, step.phase === 'switch' ? 0.08 : 0.14);
 
     if (isHandsfree || step.reps === 0) {
       remainingSec = step.duration;
